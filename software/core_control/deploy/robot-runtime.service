@@ -1,0 +1,23 @@
+[Unit]
+Description=Autonomous Robot Core Control (RPi Zero 2 W)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APP_DIR__/core_control
+ExecStart=__APP_DIR__/.venv_robot/bin/python __APP_DIR__/core_control/robot_runtime.py \
+  --map __APP_DIR__/core_control/maps/salon_4x4.json \
+  --model __APP_DIR__/models/yolo11n_ncnn_model \
+  --imgsz 256 \
+  --nav-mode hybrid \
+  --nav-policy __APP_DIR__/policies/nav_dqn_salon.json \
+  --port-uart /dev/serial0
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -156,11 +156,28 @@ class VisionDetector:
         self.target_classes = target_classes or DEFAULT_INDOOR_CLASSES
         self.mock = mock
         self._model = None
+        self._active_class_map: Dict[int, str] = dict(self.target_classes)
 
         if not self.mock and model_path:
             from ultralytics import YOLO
 
             self._model = YOLO(model_path, task="detect")
+            self._active_class_map = self._resolve_model_classes(getattr(self._model, "names", None))
+
+    def _resolve_model_classes(self, model_names: object) -> Dict[int, str]:
+        """Match model class IDs against target indoor names for both COCO and custom datasets."""
+        if not isinstance(model_names, dict) or not model_names:
+            return dict(self.target_classes)
+        # Normalize spaces/underscores so COCO "dining table" matches "dining_table"
+        canonical_by_norm = {
+            name.lower().replace(" ", "_"): name for name in self.target_classes.values()
+        }
+        matched: Dict[int, str] = {}
+        for cid, cname in model_names.items():
+            norm = str(cname).strip().lower().replace(" ", "_")
+            if norm in canonical_by_norm:
+                matched[int(cid)] = canonical_by_norm[norm]
+        return matched if matched else dict(self.target_classes)
 
     def detect(self, frame: Optional[np.ndarray]) -> List[Detection]:
         """Run object/person inference and estimate bearing + distance."""
@@ -170,7 +187,7 @@ class VisionDetector:
             return []
 
         h, w = frame.shape[:2]
-        class_ids = list(self.target_classes.keys())
+        class_ids = list(self._active_class_map.keys())
         results = self._model.predict(
             frame,
             imgsz=self.imgsz,
@@ -187,7 +204,7 @@ class VisionDetector:
             cls_id = int(box.cls[0].item())
             score = float(box.conf[0].item())
             x1, y1, x2, y2 = [int(round(v)) for v in box.xyxy[0].tolist()]
-            label = self.target_classes.get(cls_id, f"class_{cls_id}")
+            label = self._active_class_map.get(cls_id, f"class_{cls_id}")
             dist_m = estimate_monocular_distance(label, y2 - y1, h, focal_px)
             cx = 0.5 * (x1 + x2)
             # Negative bearing = target to the right of image center (clockwise)

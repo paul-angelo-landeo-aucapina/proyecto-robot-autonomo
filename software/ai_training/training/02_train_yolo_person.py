@@ -24,7 +24,7 @@ import torch
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Entrenador YOLO Multi-Clase (Personas + Obstaculos) para RPi Zero 2 W")
-    parser.add_argument("--data", type=str, default="./dataset_personas/data.yaml", help="Ruta al archivo data.yaml")
+    parser.add_argument("--data", type=str, default="./dataset_indoor/data.yaml", help="Ruta al archivo data.yaml")
     parser.add_argument("--model", type=str, default="yolo11n.pt", help="Modelo base preentrenado (yolo11n.pt o yolov8n.pt)")
     parser.add_argument("--epochs", type=int, default=40, help="Numero de epocas de entrenamiento")
     parser.add_argument("--batch", type=int, default=16, help="Tamaño de lote (batch size)")
@@ -34,6 +34,7 @@ def parse_args():
     parser.add_argument("--name", type=str, default="detector_robot_indoor", help="Nombre del experimento")
     parser.add_argument("--freeze", type=int, default=10, help="Numero de capas backbone a congelar (acelera y evita overfitting)")
     parser.add_argument("--classes", type=int, nargs="*", default=None, help="Lista opcional de IDs de clase a entrenar (ej. 0 56 57 60)")
+    parser.add_argument("--export-ncnn", action="store_true", default=False, help="Exportar automaticamente best.pt a NCNN al finalizar")
     return parser.parse_args()
 
 def check_environment():
@@ -113,9 +114,12 @@ def main():
     best_weights = Path(args.project) / args.name / "weights" / "best.pt"
     print(f"  Pesos optimos guardados en: {best_weights.resolve()}")
     print(f"  Curvas y metricas en: {Path(args.project) / args.name}")
-    print("\nSiguiente paso: optimizar a ONNX/NCNN o ejecutar el tracker:")
-    print(f"  python3 03_optimize_export.py --weights {best_weights}")
-    print(f"  python3 04_yolo_camera_robot_tracker.py --weights {best_weights}")
+    if args.export_ncnn and best_weights.exists():
+        exported = YOLO(str(best_weights)).export(format="ncnn", imgsz=args.imgsz, half=False)
+        print(f"  Modelo NCNN exportado en: {exported}")
+    print("\nSiguiente paso para desplegar en Raspberry Pi Zero 2 W:")
+    print(f"  python3 03_optimize_export.py --weights {best_weights} --format ncnn --imgsz {args.imgsz}")
+    print(f"  python3 ../core_control/robot_runtime.py --map ../core_control/maps/salon_4x4.json --model <dir_ncnn> --imgsz {args.imgsz}")
     print("="*70 + "\n")
 
 if __name__ == "__main__":

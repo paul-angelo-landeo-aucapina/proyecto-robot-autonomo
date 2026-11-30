@@ -15,6 +15,7 @@ Especificaciones del PDF implementadas en la Recompensa:
 import math
 import random
 import time
+from pathlib import Path
 from collections import deque
 import numpy as np
 
@@ -273,8 +274,10 @@ def train_robot_dqn(episodes=600):
         if ep % 20 == 0:
             print(f"Episodio {ep:3d}/{episodes} | Recompensa: {total_reward:7.1f} | Epsilon: {epsilon:.3f} | Exitos: {success_count}")
             
-    # Guardar modelo entrenado
-    model_path = "d:/PROYECTO DE ROBÓTICA/gazebo/policy_robot_p2p.pt"
+    # Guardar modelo entrenado de forma portable
+    policies_dir = Path(__file__).resolve().parents[1] / "policies"
+    policies_dir.mkdir(parents=True, exist_ok=True)
+    model_path = policies_dir / "policy_robot_p2p.pt"
     torch.save(policy_net.state_dict(), model_path)
     print(f"\n[OK] Modelo entrenado guardado con exito en: {model_path}")
 

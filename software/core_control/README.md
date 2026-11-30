@@ -18,4 +18,51 @@ python3 software/core_control/robot_runtime.py --sim --ws-port 8765
 
 # Ejecución real en Raspberry Pi Zero 2 W con modelo exportado a NCNN
 python3 software/core_control/robot_runtime.py --model yolo11n_ncnn_model --imgsz 256 --port-uart /dev/serial0
+
+# Salón 4x4 m (solo perímetro) + navegación híbrida (A* + política RL NumPy + aprendizaje de sillas/mesas)
+python3 software/core_control/robot_runtime.py \
+  --map software/core_control/maps/salon_4x4.json \
+  --model yolo11n_ncnn_model --imgsz 256 \
+  --nav-mode hybrid \
+  --nav-policy software/ai_training/policies/nav_dqn_salon.json \
+  --port-uart /dev/serial0
+```
+
+## Despliegue en Raspberry Pi Zero 2 W
+
+### 1. Qué archivos se transfieren (y cuáles NO)
+Solo debés copiar a la Pi Zero 2 W (~30–40 MB en total):
+- `software/core_control/` (código runtime y mapas `maps/`).
+- La carpeta exportada a NCNN (`model.ncnn.param` y `model.ncnn.bin`) generada con [`03_optimize_export.py`](../ai_training/training/03_optimize_export.py).
+- La política RL liviana [`nav_dqn_salon.json`](../ai_training/policies/nav_dqn_salon.json) (`108 KB`, inferencia pura en NumPy).
+
+**No copies** `software/ai_training/training/`, pesos `.pt`, ni `torch` a la Pi. El firmware del DOIT ESP32 (`TARGET_ESP32_DOIT_PIZERO`) se flashea aparte desde la PC por USB con PlatformIO.
+
+### 2. Transferencia automática desde la PC (`rsync` vía SSH)
+```bash
+chmod +x software/core_control/deploy/deploy_to_rpi.sh
+./software/core_control/deploy/deploy_to_rpi.sh pi@raspberrypi.local \
+  --model-dir software/core_control/models/yolo11n_ncnn_model
+```
+
+### 3. Preparación única dentro de la Raspberry Pi Zero 2 W
+[`setup_rpi.sh`](deploy/setup_rpi.sh) habilita el UART `/dev/serial0`, instala `python3-picamera2`, crea swap si falta (evita OOM en `512 MB` RAM), arma `.venv_robot` con `--system-site-packages` (para que `Picamera2` sea visible dentro del venv) e instala `requirements_rpi.txt`:
+```bash
+ssh pi@raspberrypi.local
+chmod +x ~/robot_autonomo/deploy/setup_rpi.sh
+~/robot_autonomo/deploy/setup_rpi.sh --install-service
+sudo reboot
+```
+
+### 4. Verificación rápida de hardware en la Pi
+```bash
+# 1) Telemetría UART desde el ESP32 (115200 baudios)
+~/robot_autonomo/.venv_robot/bin/python -c "import serial; s=serial.Serial('/dev/serial0',115200,timeout=2); print(s.readline())"
+
+# 2) Arranque manual del servidor WebSocket (ws://<IP_PI>:8765)
+~/robot_autonomo/.venv_robot/bin/python ~/robot_autonomo/core_control/robot_runtime.py \
+  --map ~/robot_autonomo/core_control/maps/salon_4x4.json \
+  --model ~/robot_autonomo/models/yolo11n_ncnn_model --imgsz 256 \
+  --nav-mode hybrid --nav-policy ~/robot_autonomo/policies/nav_dqn_salon.json \
+  --port-uart /dev/serial0
 ```

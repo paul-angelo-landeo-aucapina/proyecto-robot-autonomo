@@ -156,6 +156,46 @@ class AStarPlanner:
         return True
 
 
+def prune_reached_waypoints(
+    pose: Pose2D,
+    path: List[Tuple[float, float]],
+    waypoint_tolerance_m: float,
+    goal_tolerance_m: float,
+) -> Tuple[List[Tuple[float, float]], bool]:
+    """Prune intermediate waypoints within tolerance and report if final goal is reached."""
+    if not path:
+        return [], True
+
+    remaining = list(path)
+    while len(remaining) > 1:
+        wx, wy = remaining[0]
+        if math.hypot(wx - pose.x, wy - pose.y) <= waypoint_tolerance_m:
+            remaining.pop(0)
+        else:
+            break
+
+    tx, ty = remaining[0]
+    dist_to_target = math.hypot(tx - pose.x, ty - pose.y)
+    if len(remaining) == 1 and dist_to_target <= goal_tolerance_m:
+        return [], True
+    return remaining, False
+
+
+def safety_evade_command(
+    front_mm: int,
+    rear_mm: int,
+    tof_stop_mm: int,
+    visual_blocked: bool,
+) -> Optional[MotionCommand]:
+    """Return immediate evasive command when ToF or close vision detects imminent collision."""
+    if front_mm >= tof_stop_mm and not visual_blocked:
+        return None
+    turn_dir = 1 if (front_mm % 2 == 0) else -1
+    if rear_mm > 150 and front_mm < 100:
+        return MotionCommand(-125, turn_dir * 60, "EVADIENDO")
+    return MotionCommand(0, turn_dir * 120, "EVADIENDO")
+
+
 class WaypointFollower:
     """Follows an A* waypoint list while enforcing ToF and visual safety margins."""
 
@@ -184,29 +224,18 @@ class WaypointFollower:
         visual_blocked: bool = False,
     ) -> Tuple[MotionCommand, List[Tuple[float, float]]]:
         """Compute motor PWMs and prune reached intermediate waypoints."""
-        if not path:
+        remaining, done = prune_reached_waypoints(
+            pose, path, self.waypoint_tolerance_m, self.goal_tolerance_m
+        )
+        if done:
             return MotionCommand(0, 0, "ESPERA"), []
 
-        remaining = list(path)
-        while len(remaining) > 1:
-            wx, wy = remaining[0]
-            if math.hypot(wx - pose.x, wy - pose.y) <= self.waypoint_tolerance_m:
-                remaining.pop(0)
-            else:
-                break
+        evade = safety_evade_command(front_mm, rear_mm, self.tof_stop_mm, visual_blocked)
+        if evade is not None:
+            return evade, remaining
 
         tx, ty = remaining[0]
         dist_to_target = math.hypot(tx - pose.x, ty - pose.y)
-        if len(remaining) == 1 and dist_to_target <= self.goal_tolerance_m:
-            return MotionCommand(0, 0, "ESPERA"), []
-
-        # Hardware/camera immediate safety guard
-        if front_mm < self.tof_stop_mm or visual_blocked:
-            turn_dir = 1 if (front_mm % 2 == 0) else -1
-            if rear_mm > 150 and front_mm < 100:
-                return MotionCommand(-125, turn_dir * 60, "EVADIENDO"), remaining
-            return MotionCommand(0, turn_dir * 120, "EVADIENDO"), remaining
-
         desired_heading = math.atan2(ty - pose.y, tx - pose.x)
         err_rad = _wrap_angle(desired_heading - pose.theta_rad)
 

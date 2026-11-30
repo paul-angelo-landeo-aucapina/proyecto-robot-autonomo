@@ -84,4 +84,36 @@ Utiliza el simulador de física ODE para interactuar con sensores reales simulad
 Una vez completado el entrenamiento:
 1. El script genera las ganancias óptimas y la tabla de pesos en [`politica_entrenada_robot.json`](../policies/politica_entrenada_robot.json).
 2. Se compila directamente en la cabecera C++ [`politica_optima_esp32.h`](../policies/politica_optima_esp32.h).
-3. Este header es consumido por el firmware de producción en [`firmware/`](../../firmware/) para ejecutarse en tiempo real sin latencia en el ESP32-S3.
+3. Este header contiene las ganancias de referencia para la configuración del firmware en [`firmware/`](../../firmware/).
+
+---
+
+## 5. Entrenamiento Completo para Raspberry Pi Zero 2 W (Salón 4×4 m)
+
+1. **Entrenar política de navegación RL alineada a sensores reales** (ToF frontal `0°`, ToF trasero `180°`, IMU y 3 sectores de cámara `62.2°` FOV):
+   ```bash
+   source .venv/bin/activate
+   python software/ai_training/training/train_salon_nav_rl.py --episodes 500
+   ```
+   Esto genera `software/ai_training/policies/nav_dqn_salon.pt` y la política liviana en NumPy `software/ai_training/policies/nav_dqn_salon.json` (<100 KB, sin PyTorch en la Pi Zero 2 W).
+
+2. **Preparar el modelo de visión YOLO → NCNN (`256×256`):**
+   - Instalar dependencias de visión/NCNN en `.venv` (conservando `torch` CUDA `cu132`):
+     ```bash
+     uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cu132 --no-deps torchvision
+     uv pip install --python .venv/bin/python ultralytics opencv-python pyyaml ncnn pnnx onnx onnxruntime pyserial
+     ```
+   - Ruta rápida (11 clases de interior listas: `person`, `chair`, `dining_table`, `backpack`, etc.):
+     ```bash
+     python software/ai_training/training/03_optimize_export.py --weights yolo11n.pt --format ncnn --imgsz 256 --output-dir software/core_control/models/yolo11n_ncnn_model
+     ```
+   - Ruta con fine-tuning desde altura de robot:
+     ```bash
+     python software/ai_training/training/01_dataset_collector.py --preset indoor --output-dir ./dataset_indoor
+     python software/ai_training/training/02_train_yolo_person.py --data ./dataset_indoor/data.yaml --imgsz 256 --export-ncnn
+     ```
+
+3. **Ejecución en Raspberry Pi Zero 2 W (modo híbrido con aprendizaje online de sillas y mesas):**
+   ```bash
+   python3 software/core_control/robot_runtime.py --map software/core_control/maps/salon_4x4.json --model software/core_control/models/yolo11n_ncnn_model --nav-mode hybrid --nav-policy software/ai_training/policies/nav_dqn_salon.json
+   ```

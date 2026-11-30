@@ -1,0 +1,27 @@
+{
+  "map_id": "salon_4x4",
+  "name": "Salon 4x4m (Solo Perimetro)",
+  "resolution_m": 0.10,
+  "bounds_m": {
+    "width": 4.0,
+    "height": 4.0
+  },
+  "origin": {
+    "x": 0.5,
+    "y": 0.5,
+    "theta_deg": 0.0
+  },
+  "walls": [
+    { "x1": 0.0, "y1": 0.0, "x2": 4.0, "y2": 0.0 },
+    { "x1": 4.0, "y1": 0.0, "x2": 4.0, "y2": 4.0 },
+    { "x1": 4.0, "y1": 4.0, "x2": 0.0, "y2": 4.0 },
+    { "x1": 0.0, "y1": 4.0, "x2": 0.0, "y2": 0.0 }
+  ],
+  "waypoints": [
+    { "id": "P1", "label": "ESQUINA_SO", "x": 0.5, "y": 0.5 },
+    { "id": "P2", "label": "ESQUINA_SE", "x": 3.5, "y": 0.5 },
+    { "id": "P3", "label": "CENTRO", "x": 2.0, "y": 2.0 },
+    { "id": "P4", "label": "ESQUINA_NE", "x": 3.5, "y": 3.5 },
+    { "id": "P5", "label": "ESQUINA_NO", "x": 0.5, "y": 3.5 }
+  ]
+}

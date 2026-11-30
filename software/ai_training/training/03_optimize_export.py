@@ -16,6 +16,7 @@ Objetivo:
 """
 
 import sys
+import shutil
 import argparse
 from pathlib import Path
 from ultralytics import YOLO
@@ -26,6 +27,7 @@ def parse_args():
     parser.add_argument("--imgsz", type=int, default=256, help="Resolucion de entrada (256 recomendado para Pi Zero 2 W, 320 para mayor alcance)")
     parser.add_argument("--format", type=str, default="ncnn", choices=["ncnn", "onnx", "openvino", "engine"],
                         help="Formato de exportacion optimizado (ncnn recomendado para ARM Cortex-A53)")
+    parser.add_argument("--output-dir", type=str, default=None, help="Directorio destino opcional para copiar el modelo exportado (ej. ../../core_control/models/yolo11n_ncnn_model)")
     parser.add_argument("--half", action="store_true", default=False, help="Cuantizacion FP16 (usar en GPU/OpenVINO, mantener desactivado en NCNN CPU)")
     parser.add_argument("--int8", action="store_true", default=False, help="Cuantizacion INT8 (opcional si se provee dataset de calibracion)")
     parser.add_argument("--data", type=str, default=None, help="Ruta a data.yaml para calibracion INT8")
@@ -71,11 +73,17 @@ def main():
     print(f"  Archivo/Directorio generado: {export_output}")
     if args.format == "ncnn":
         out_dir = Path(str(export_output))
+        if args.output_dir:
+            dest_dir = Path(args.output_dir)
+            if dest_dir.exists():
+                shutil.rmtree(dest_dir)
+            shutil.copytree(out_dir, dest_dir)
+            out_dir = dest_dir
         param_ok = (out_dir / "model.ncnn.param").exists()
         bin_ok = (out_dir / "model.ncnn.bin").exists()
         print(f"  Verificacion NCNN -> param: {param_ok}, bin: {bin_ok}")
         print("  Uso en RPi Zero 2 W:")
-        print(f"    python3 software/core_control/robot_runtime.py --model {out_dir}")
+        print(f"    python3 software/core_control/robot_runtime.py --map software/core_control/maps/salon_4x4.json --model {out_dir} --imgsz {args.imgsz}")
     print("="*70 + "\n")
 
 if __name__ == "__main__":

@@ -25,18 +25,46 @@ import argparse
 from pathlib import Path
 from ultralytics import YOLO
 
+INDOOR_COCO_CLASSES = {
+    0: "person",
+    24: "backpack",
+    28: "suitcase",
+    39: "bottle",
+    56: "chair",
+    57: "couch",
+    58: "potted_plant",
+    59: "bed",
+    60: "dining_table",
+    62: "tv",
+    63: "laptop",
+}
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Recolector y Auto-Etiquetador YOLO para Robot Carrito")
     parser.add_argument("--source", type=str, default="0", help="Indice de camara (0 para /dev/video0), URL RTSP/HTTP o archivo de video")
-    parser.add_argument("--output-dir", type=str, default="./dataset_personas", help="Directorio destino del dataset")
-    parser.add_argument("--val-split", type=float, default=0.2, help="Proporcion para conjunto de validacion (0.2 = 20%)")
-    parser.add_argument("--auto-label", action="store_true", default=True, help="Auto-etiquetar detecciones de personas con YOLO preentrenado")
+    parser.add_argument("--output-dir", type=str, default="./dataset_indoor", help="Directorio destino del dataset")
+    parser.add_argument("--preset", type=str, default="indoor", choices=["indoor", "person"],
+                        help="Conjunto de clases: 'indoor' (11 clases con sillas/mesas/personas) o 'person'")
+    parser.add_argument("--classes", type=int, nargs="*", default=None, help="Lista opcional de IDs COCO para auto-etiquetar")
+    parser.add_argument("--weights", type=str, default="yolo11n.pt", help="Pesos base para auto-etiquetado")
+    parser.add_argument("--val-split", type=float, default=0.2, help="Proporcion para conjunto de validacion (0.2 = 20%%)")
+    parser.add_argument("--auto-label", action="store_true", default=True, help="Auto-etiquetar detecciones con YOLO preentrenado")
     parser.add_argument("--conf-thresh", type=float, default=0.55, help="Umbral de confianza para auto-etiquetado")
     parser.add_argument("--interval", type=float, default=0.5, help="Intervalo en segundos entre capturas automaticas (0 = manual con tecla 's')")
     parser.add_argument("--img-size", type=int, default=640, help="Resolucion de guardado")
     return parser.parse_args()
 
-def setup_dataset_structure(base_dir: Path):
+
+def resolve_target_classes(preset: str, custom_classes):
+    if custom_classes:
+        return {cid: INDOOR_COCO_CLASSES.get(cid, f"class_{cid}") for cid in custom_classes}
+    if preset == "person":
+        return {0: "person"}
+    return dict(INDOOR_COCO_CLASSES)
+
+
+def setup_dataset_structure(base_dir: Path, coco_to_name: dict):
     dirs = [
         base_dir / "images" / "train",
         base_dir / "images" / "val",
@@ -45,31 +73,38 @@ def setup_dataset_structure(base_dir: Path):
     ]
     for d in dirs:
         d.mkdir(parents=True, exist_ok=True)
-    
-    # Crear archivo data.yaml
+
+    # Dense sequential indices [0..N-1] required by YOLO trainers; names match VisionDetector
+    ordered_coco_ids = sorted(coco_to_name.keys())
+    coco_to_local = {cid: idx for idx, cid in enumerate(ordered_coco_ids)}
+    names_map = {idx: coco_to_name[cid] for idx, cid in enumerate(ordered_coco_ids)}
+
     data_yaml_content = {
         'path': str(base_dir.resolve()),
         'train': 'images/train',
         'val': 'images/val',
-        'nc': 1,
-        'names': ['person']
+        'nc': len(ordered_coco_ids),
+        'names': names_map,
     }
     yaml_path = base_dir / "data.yaml"
     with open(yaml_path, 'w') as f:
-        yaml.dump(data_yaml_content, f, default_flow_style=False)
-    print(f"[DATASET] Archivo de configuracion creado en: {yaml_path}")
-    return dirs
+        yaml.dump(data_yaml_content, f, default_flow_style=False, sort_keys=False)
+    print(f"[DATASET] Archivo de configuracion creado en: {yaml_path} (clases={len(ordered_coco_ids)})")
+    return dirs, coco_to_local
+
 
 def main():
     args = parse_args()
     base_dir = Path(args.output_dir)
-    train_img_dir, val_img_dir, train_lbl_dir, val_lbl_dir = setup_dataset_structure(base_dir)
+    target_classes = resolve_target_classes(args.preset, args.classes)
+    dirs, coco_to_local = setup_dataset_structure(base_dir, target_classes)
+    train_img_dir, val_img_dir, train_lbl_dir, val_lbl_dir = dirs
 
     # Inicializar modelo de auto-etiquetado si esta activo
     auto_model = None
     if args.auto_label:
-        print("[AUTO-LABEL] Cargando pesos preentrenados YOLOv8n para auto-etiquetado...")
-        auto_model = YOLO("yolov8n.pt")
+        print(f"[AUTO-LABEL] Cargando pesos preentrenados {args.weights} para auto-etiquetado...")
+        auto_model = YOLO(args.weights)
 
     # Iniciar captura de video
     source = int(args.source) if args.source.isdigit() else args.source
@@ -107,24 +142,30 @@ def main():
         display_frame = frame.copy()
         bboxes = []
 
-        # Deteccion de personas (clase 0 en COCO)
+        # Deteccion de clases objetivo en COCO
         if auto_model is not None:
-            results = auto_model(frame, classes=[0], conf=args.conf_thresh, verbose=False)[0]
+            results = auto_model(frame, classes=sorted(target_classes.keys()), conf=args.conf_thresh, verbose=False)[0]
             for box in results.boxes:
+                coco_id = int(box.cls[0].item())
+                local_id = coco_to_local.get(coco_id)
+                if local_id is None:
+                    continue
+                label_name = target_classes.get(coco_id, f"cls_{coco_id}")
+
                 # Coordenadas en pixeles
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 conf = float(box.conf[0])
-                
+
                 # Formato YOLO normalizado: [class_id, x_center, y_center, width, height]
                 xc = ((x1 + x2) / 2.0) / w_orig
                 yc = ((y1 + y2) / 2.0) / h_orig
                 w_norm = (x2 - x1) / w_orig
                 h_norm = (y2 - y1) / h_orig
-                bboxes.append((0, xc, yc, w_norm, h_norm))
+                bboxes.append((local_id, xc, yc, w_norm, h_norm))
 
                 # Dibujar en pantalla de visualizacion
                 cv2.rectangle(display_frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 255, 0), 2)
-                cv2.putText(display_frame, f"Persona: {conf:.2f}", (int(x1), int(y1) - 10),
+                cv2.putText(display_frame, f"{label_name}: {conf:.2f}", (int(x1), int(y1) - 10),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
 
         # Logica de guardado automatico / manual

@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from floorplan_map import FloorplanMap
 from localizer import IndoorLocalizer, _wrap_angle
 from planner import AStarPlanner, WaypointFollower
+from rl_navigator import RLNavigator
 from vision_detector import CameraStream, Detection, VisionDetector
 
 try:
@@ -23,6 +24,9 @@ except ImportError:
 
 DEFAULT_MAP_PATH = Path(__file__).resolve().parent / "maps" / "edificio_demo.json"
 DEFAULT_LEARNED_PATH = Path(__file__).resolve().parent / "maps" / "learned_obstacles.json"
+DEFAULT_NAV_POLICY_PATH = (
+    Path(__file__).resolve().parents[1] / "ai_training" / "policies" / "nav_dqn_salon.json"
+)
 
 
 class SimulatedRobotLink:
@@ -96,6 +100,8 @@ class RobotControllerCore:
         sim_mode: bool = False,
         serial_port: str = "/dev/serial0",
         baudrate: int = 115200,
+        nav_mode: str = "astar",
+        rl_navigator: Optional[RLNavigator] = None,
     ) -> None:
         self.floorplan = floorplan
         self.detector = detector
@@ -103,6 +109,8 @@ class RobotControllerCore:
         self.localizer = IndoorLocalizer(floorplan)
         self.planner = AStarPlanner(floorplan)
         self.follower = WaypointFollower()
+        self.rl_navigator = rl_navigator
+        self.nav_mode = nav_mode if (rl_navigator is not None or nav_mode == "astar") else "astar"
 
         self.mode: str = "ESPERA"  # ESPERA | AUTONOMO | MANUAL | EVADIENDO | EMERGENCIA
         self.goal: Optional[Dict[str, Any]] = None
@@ -117,6 +125,8 @@ class RobotControllerCore:
         self.vbat_volts: float = 7.9
         self.last_left_pwm: int = 0
         self.last_right_pwm: int = 0
+        self.prev_theta_rad: float = self.localizer.pose.theta_rad
+        self.omega_rad_s: float = 0.0
         self.detections: List[Detection] = []
         self._last_replan_ts: float = 0.0
 
@@ -168,13 +178,34 @@ class RobotControllerCore:
             gy = float(payload["y"])
             label = str(payload.get("label", f"({gx:.2f}, {gy:.2f})"))
             self.goal = {"x": gx, "y": gy, "label": label}
-            self.active_path = self.planner.plan((self.localizer.pose.x, self.localizer.pose.y), (gx, gy))
+            if self.nav_mode == "rl" and self.rl_navigator is not None:
+                self.active_path = [(gx, gy)]
+            else:
+                self.active_path = self.planner.plan((self.localizer.pose.x, self.localizer.pose.y), (gx, gy))
             if self.active_path:
                 self.mode = "AUTONOMO"
                 self._send_uart("CMD:START")
-                return {"ok": True, "path_points": len(self.active_path)}
+                return {"ok": True, "path_points": len(self.active_path), "nav_mode": self.nav_mode}
             self.mode = "ESPERA"
             return {"ok": False, "error": "NO_PATH"}
+
+        if cmd == "SET_EXPLORE":
+            margin = min(0.60, max(0.35, min(self.floorplan.width_m, self.floorplan.height_m) * 0.15))
+            w, h = self.floorplan.width_m, self.floorplan.height_m
+            patrol = [
+                (margin, margin),
+                (w - margin, margin),
+                (w - margin, h * 0.5),
+                (margin, h * 0.5),
+                (margin, h - margin),
+                (w - margin, h - margin),
+                (w * 0.5, h * 0.5),
+            ]
+            self.goal = {"x": patrol[-1][0], "y": patrol[-1][1], "label": "EXPLORE_SWEEP"}
+            self.active_path = patrol
+            self.mode = "AUTONOMO"
+            self._send_uart("CMD:START")
+            return {"ok": True, "path_points": len(self.active_path), "nav_mode": self.nav_mode}
 
         if cmd == "SET_POSE":
             px = float(payload.get("x", self.floorplan.origin[0]))
@@ -206,21 +237,39 @@ class RobotControllerCore:
             front_mm=self.front_mm,
             rear_mm=self.rear_mm,
         )
+        self.omega_rad_s = _wrap_angle(pose.theta_rad - self.prev_theta_rad) / max(dt_sec, 0.02)
+        self.prev_theta_rad = pose.theta_rad
 
         self.detections = self.detector.detect(frame)
         map_changed = self._learn_obstacles_from_sensors(pose.x, pose.y, pose.theta_rad)
 
         if self.mode in ("AUTONOMO", "EVADIENDO") and self.goal is not None:
-            if map_changed and (time.time() - self._last_replan_ts > 0.4):
+            if (
+                self.nav_mode != "rl"
+                and self.goal.get("label") != "EXPLORE_SWEEP"
+                and map_changed
+                and (time.time() - self._last_replan_ts > 0.4)
+            ):
                 self._last_replan_ts = time.time()
                 self.active_path = self.planner.plan((pose.x, pose.y), (self.goal["x"], self.goal["y"]))
 
             visual_blocked = any(
                 d.dist_est_m < 0.70 and abs(d.bearing_rad) < 0.35 for d in self.detections
             )
-            cmd, self.active_path = self.follower.step(
-                pose, self.active_path, self.front_mm, self.rear_mm, visual_blocked=visual_blocked
-            )
+            if self.nav_mode in ("hybrid", "rl") and self.rl_navigator is not None:
+                cmd, self.active_path = self.rl_navigator.step(
+                    pose,
+                    self.active_path,
+                    self.front_mm,
+                    self.rear_mm,
+                    detections=self.detections,
+                    visual_blocked=visual_blocked,
+                    omega_rad_s=self.omega_rad_s,
+                )
+            else:
+                cmd, self.active_path = self.follower.step(
+                    pose, self.active_path, self.front_mm, self.rear_mm, visual_blocked=visual_blocked
+                )
             self.mode = cmd.status
             if cmd.status == "ESPERA":
                 self.goal = None
@@ -365,6 +414,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--learned", type=Path, default=DEFAULT_LEARNED_PATH, help="Path to learned obstacles JSON")
     parser.add_argument("--model", type=str, default=None, help="Path to NCNN / ONNX / PT YOLO model")
     parser.add_argument("--imgsz", type=int, default=256, help="Inference image size (256 recommended)")
+    parser.add_argument(
+        "--nav-mode",
+        type=str,
+        default="astar",
+        choices=["astar", "hybrid", "rl"],
+        help="Navigation controller: astar (classical), hybrid (A* + RL), or rl (map-free RL)",
+    )
+    parser.add_argument(
+        "--nav-policy",
+        type=Path,
+        default=None,
+        help="Path to pure-NumPy RL policy JSON (nav_dqn_salon.json)",
+    )
     parser.add_argument("--port-uart", type=str, default="/dev/serial0", help="UART port to DOIT ESP32")
     parser.add_argument("--ws-host", type=str, default="0.0.0.0", help="WebSocket bind host")
     parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket port for Kotlin app")
@@ -373,15 +435,29 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _load_rl_navigator(nav_mode: str, nav_policy: Optional[Path]) -> Optional[RLNavigator]:
+    if nav_mode == "astar" and nav_policy is None:
+        return None
+    candidate = nav_policy if nav_policy is not None else DEFAULT_NAV_POLICY_PATH
+    if not candidate.exists():
+        if nav_mode != "astar":
+            print(f"[WARN] RL policy not found at {candidate}; falling back to astar.")
+        return None
+    return RLNavigator(candidate)
+
+
 def main() -> None:
     args = parse_args()
     floorplan = FloorplanMap.from_json(args.map, learned_path=args.learned)
     detector = VisionDetector(model_path=args.model, imgsz=args.imgsz, mock=(args.sim or args.dry_run or not args.model))
+    rl_nav = _load_rl_navigator(args.nav_mode, args.nav_policy)
     core = RobotControllerCore(
         floorplan=floorplan,
         detector=detector,
         sim_mode=(args.sim or args.dry_run),
         serial_port=args.port_uart,
+        nav_mode=args.nav_mode,
+        rl_navigator=rl_nav,
     )
 
     if args.dry_run:
