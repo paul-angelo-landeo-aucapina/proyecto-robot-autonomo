@@ -52,39 +52,69 @@ void NavigationController::update(float dtSec) {
 }
 
 void NavigationController::handleForward(const SensorReadings& readings, float dtSec) {
-    // 1. Critical proximity check -> Emergency reverse
-    if (readings.distLeftMm < Config::TOF_CRITICAL_DIST_MM ||
-        readings.distRightMm < Config::TOF_CRITICAL_DIST_MM) {
-        Serial.printf("[NAV] Critical distance detected (L:%d, R:%d mm) -> BACKUP\n",
-                      readings.distLeftMm, readings.distRightMm);
-        _motors.brake();
-        _state = NAV_BACKUP;
-        _stateTimer = millis();
-        return;
-    }
-
-    // 2. Obstacle threshold check -> Prepare pivot turn (REP-103: +CCW/Left, -CW/Right)
-    if (readings.distLeftMm < Config::TOF_OBSTACLE_DIST_MM ||
-        readings.distRightMm < Config::TOF_OBSTACLE_DIST_MM) {
-        _motors.brake();
-        _state = NAV_PIVOT_TURN;
-
-        if (readings.distLeftMm < readings.distRightMm) {
-            // Left is blocked -> Turn Right (CW = -90 degrees)
-            _targetHeading = readings.headingDeg - 90.0f;
-            Serial.printf("[NAV] Obstacle on Left (%d mm). Turning RIGHT to target %.1f deg\n",
-                          readings.distLeftMm, _targetHeading);
-        } else {
-            // Right is blocked -> Turn Left (CCW = +90 degrees)
-            _targetHeading = readings.headingDeg + 90.0f;
-            Serial.printf("[NAV] Obstacle on Right (%d mm). Turning LEFT to target %.1f deg\n",
-                          readings.distRightMm, _targetHeading);
+    if (Config::TOF_FRONT_REAR_LAYOUT) {
+        // Front/Rear ToF topology: protect forward travel with Front ToF (0x30) only
+        if (readings.distFrontMm() < Config::TOF_CRITICAL_DIST_MM) {
+            _motors.brake();
+            if (readings.distRearMm() > Config::TOF_SAFE_REVERSE_MM) {
+                Serial.printf("[NAV] Front critical (%d mm, Rear %d mm) -> BACKUP\n",
+                              readings.distFrontMm(), readings.distRearMm());
+                _state = NAV_BACKUP;
+            } else {
+                _pivotSign = -_pivotSign;
+                _targetHeading = readings.headingDeg + (_pivotSign * 90.0f);
+                Serial.printf("[NAV] Front & Rear blocked (%d/%d mm) -> PIVOT %.1f deg\n",
+                              readings.distFrontMm(), readings.distRearMm(), _targetHeading);
+                _state = NAV_PIVOT_TURN;
+            }
+            _stateTimer = millis();
+            return;
         }
-        _stateTimer = millis();
-        return;
+
+        if (readings.distFrontMm() < Config::TOF_OBSTACLE_DIST_MM) {
+            _motors.brake();
+            _state = NAV_PIVOT_TURN;
+            _pivotSign = -_pivotSign;
+            _targetHeading = readings.headingDeg + (_pivotSign * 90.0f);
+            Serial.printf("[NAV] Front obstacle (%d mm). Pivoting to %.1f deg\n",
+                          readings.distFrontMm(), _targetHeading);
+            _stateTimer = millis();
+            return;
+        }
+    } else {
+        // Dual-Front (±20° L/R) ToF topology
+        if (readings.distLeftMm < Config::TOF_CRITICAL_DIST_MM ||
+            readings.distRightMm < Config::TOF_CRITICAL_DIST_MM) {
+            Serial.printf("[NAV] Critical distance detected (L:%d, R:%d mm) -> BACKUP\n",
+                          readings.distLeftMm, readings.distRightMm);
+            _motors.brake();
+            _state = NAV_BACKUP;
+            _stateTimer = millis();
+            return;
+        }
+
+        if (readings.distLeftMm < Config::TOF_OBSTACLE_DIST_MM ||
+            readings.distRightMm < Config::TOF_OBSTACLE_DIST_MM) {
+            _motors.brake();
+            _state = NAV_PIVOT_TURN;
+
+            if (readings.distLeftMm < readings.distRightMm) {
+                // Left is blocked -> Turn Right (CW = -90 degrees)
+                _targetHeading = readings.headingDeg - 90.0f;
+                Serial.printf("[NAV] Obstacle on Left (%d mm). Turning RIGHT to target %.1f deg\n",
+                              readings.distLeftMm, _targetHeading);
+            } else {
+                // Right is blocked -> Turn Left (CCW = +90 degrees)
+                _targetHeading = readings.headingDeg + 90.0f;
+                Serial.printf("[NAV] Obstacle on Right (%d mm). Turning LEFT to target %.1f deg\n",
+                              readings.distRightMm, _targetHeading);
+            }
+            _stateTimer = millis();
+            return;
+        }
     }
 
-    // 3. Gyro-assisted Heading Hold Control (+headingError => steer CCW / Left: Right > Left)
+    // Gyro-assisted Heading Hold Control (+headingError => steer CCW / Left: Right > Left)
     float headingError = _targetHeading - readings.headingDeg;
     _headingIntegral += headingError * dtSec;
     _headingIntegral = constrain(_headingIntegral, -20.0f, 20.0f);
@@ -99,14 +129,22 @@ void NavigationController::handleForward(const SensorReadings& readings, float d
 }
 
 void NavigationController::handleBackup() {
-    if (millis() - _stateTimer < 250) {
+    const SensorReadings& readings = _sensors.getReadings();
+    bool rearBlocked = Config::TOF_FRONT_REAR_LAYOUT &&
+                       (readings.distRearMm() < Config::TOF_CRITICAL_REAR_MM);
+
+    if (!rearBlocked && (millis() - _stateTimer < 250)) {
         _motors.setMotors(-150, -150);
     } else {
         _motors.brake();
-        const SensorReadings& readings = _sensors.getReadings();
         _state = NAV_PIVOT_TURN;
-        // REP-103: Left blocked -> CW (-90), Right blocked -> CCW (+90)
-        _targetHeading = readings.headingDeg + (readings.distLeftMm < readings.distRightMm ? -90.0f : 90.0f);
+        if (Config::TOF_FRONT_REAR_LAYOUT) {
+            _pivotSign = -_pivotSign;
+            _targetHeading = readings.headingDeg + (_pivotSign * 90.0f);
+        } else {
+            // REP-103: Left blocked -> CW (-90), Right blocked -> CCW (+90)
+            _targetHeading = readings.headingDeg + (readings.distLeftMm < readings.distRightMm ? -90.0f : 90.0f);
+        }
         _stateTimer = millis();
     }
 }

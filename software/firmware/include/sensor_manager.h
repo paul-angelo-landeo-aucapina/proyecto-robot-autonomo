@@ -10,14 +10,19 @@
  * @brief Aggregated readings from ToF perception, inertial yaw, and battery monitor.
  */
 struct SensorReadings {
-    uint16_t distLeftMm;   // Distance measured by Left ToF (0 - 2000 mm)
-    uint16_t distRightMm;  // Distance measured by Right ToF (0 - 2000 mm)
+    uint16_t distLeftMm;   // Left ToF (dual_frontal) or Front ToF (front_rear), 0x30
+    uint16_t distRightMm;  // Right ToF (dual_frontal) or Rear ToF (front_rear), 0x29
     float yawRateDps;      // Angular velocity around Z axis (degrees/sec, +CCW)
     float headingDeg;      // Integrated heading angle (degrees, +CCW / Left)
     float vbatVolts;       // 2S Li-Ion pack voltage (V)
     uint8_t vbatPercent;   // Estimated battery percentage (0 - 100%)
-    bool leftValid;        // True if left reading is valid
-    bool rightValid;       // True if right reading is valid
+    bool leftValid;        // True if 0x30 reading is valid
+    bool rightValid;       // True if 0x29 reading is valid
+
+    uint16_t distFrontMm() const { return distLeftMm; }
+    uint16_t distRearMm() const { return distRightMm; }
+    bool frontValid() const { return leftValid; }
+    bool rearValid() const { return rightValid; }
 };
 
 /**

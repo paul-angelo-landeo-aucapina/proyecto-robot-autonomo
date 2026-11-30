@@ -29,23 +29,32 @@ hardware/mechanics/
 │   ├── step/              # Sólidos B-Rep estándar ISO 10303 (FreeCAD)
 │   │   ├── chasis_base_mdf_149x150.step
 │   │   ├── carcasa_externa_2wd.step
-│   │   └── plato_porta_objetos_2wd.step
+│   │   ├── carcasa_externa_pizero_2wd.step
+│   │   ├── plato_porta_objetos_2wd.step
+│   │   └── soporte_camara_fija.step
 │   ├── fcstd/             # Documentos paramétricos nativos de FreeCAD
 │   │   ├── chasis_base_mdf_149x150.FCStd
 │   │   ├── carcasa_externa_2wd.FCStd
-│   │   └── plato_porta_objetos_2wd.FCStd
+│   │   ├── carcasa_externa_pizero_2wd.FCStd
+│   │   ├── plato_porta_objetos_2wd.FCStd
+│   │   └── soporte_camara_fija.FCStd
 │   ├── scad/              # Modelos procedimentales OpenSCAD (.scad)
 │   │   ├── chasis_base_mdf_2wd.scad
 │   │   ├── carcasa_externa_2wd.scad
 │   │   ├── plato_porta_objetos_2wd.scad
+│   │   ├── soporte_camara_fija.scad
+│   │   ├── soporte_camara_fija_mdf_corte.scad
 │   │   └── ensamblaje_robot_2wd_completo.scad
+│   ├── dxf/               # Planos 2D listos para corte láser en MDF 3.0 mm
+│   │   ├── soporte_camara_fija_mdf.dxf
+│   │   └── soporte_camara_fija_mdf.svg
 │   ├── stl/               # Mallas para fabricación aditiva / láser (.stl)
 │   │   ├── chasis_base_mdf_149x150.stl
-│   │   ├── chasis_base_mdf_freecad.stl
 │   │   ├── carcasa_externa_2wd.stl
-│   │   ├── carcasa_externa_freecad.stl
+│   │   ├── carcasa_externa_pizero_2wd.stl
 │   │   ├── plato_porta_objetos_2wd.stl
-│   │   ├── plato_porta_objetos_freecad.stl
+│   │   ├── soporte_camara_fija.stl
+│   │   ├── soporte_camara_fija_mdf_3d.stl
 │   │   └── ensamblaje_completo_2wd.stl
 │   └── generate_freecad_2wd.py # Script de generación y validación FreeCAD
 ├── calculations/

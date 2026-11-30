@@ -158,12 +158,56 @@ carcasa = carcasa.cut(
 # Ventana trasera USB-C / antena ESP32-S3
 carcasa = carcasa.cut(Part.makeBox(10.0, 36.0, 26.0, FreeCAD.Vector(-2.0, -18.0, 21.0)))
 
-# Taladros superiores para plato porta-objetos (X=85 ± 35, Y=±28)
+# Taladros superiores para plato porta-objetos (X=85 ± 35, Y=±28) y mástil fijo cámara (X=108, Y=±22)
 for sx in (-1.0, 1.0):
     for sy in (-1.0, 1.0):
         carcasa = carcasa.cut(
             Part.makeCylinder(1.7, 15.0, FreeCAD.Vector(85.0 + sx * 35.0, sy * 28.0, H_carc - 10.0), FreeCAD.Vector(0, 0, 1))
         )
+for sy in (-1.0, 1.0):
+    carcasa = carcasa.cut(
+        Part.makeCylinder(1.65, 15.0, FreeCAD.Vector(108.0, sy * 22.0, H_carc - 10.0), FreeCAD.Vector(0, 0, 1))
+    )
+# Ranura superior para paso de cinta flex CSI-2 de cámara (X=96, Y=0, 4x18 mm)
+carcasa = carcasa.cut(Part.makeBox(4.0, 18.0, 12.0, FreeCAD.Vector(94.0, -9.0, H_carc - 6.0)))
+
+# Variante AJV-PiZero v3.1 (ToF Frontal 0° + ToF Trasero 180° + 1x OLED centrada)
+print("\n[2b/5] Modelando Carcasa AJV-PiZero (ToF Frontal 0° + Trasero 180° + 1x OLED)...")
+doc_carc_pz = FreeCAD.newDocument("CarcasaExternaPiZero2WD")
+carc_pz = caja_ext.cut(caja_int).cut(arco_izq).cut(arco_der)
+for pos_pz, rot_pz in [
+    (FreeCAD.Vector(L_carc - 6.0, 0.0, 28.0), FreeCAD.Rotation(0.0, -3.0, 0.0)),
+    (FreeCAD.Vector(5.0, 0.0, 58.0), FreeCAD.Rotation(180.0, -3.0, 0.0)),
+]:
+    cuna_p = Part.makeBox(12.0, 30.0, 18.0, FreeCAD.Vector(-6.0, -15.0, -9.0))
+    cuna_p.Placement = FreeCAD.Placement(pos_pz, rot_pz)
+    carc_pz = carc_pz.fuse(cuna_p)
+    ap_p = Part.makeBox(18.0, 14.0, 10.0, FreeCAD.Vector(-5.0, -7.0, -5.0))
+    ap_p.Placement = FreeCAD.Placement(pos_pz, rot_pz)
+    seat_p = Part.makeBox(3.2, 25.6, 13.6, FreeCAD.Vector(0.0, -12.8, -6.8))
+    seat_p.Placement = FreeCAD.Placement(pos_pz, rot_pz)
+    h1_p = Part.makeCylinder(1.15, 16.0, FreeCAD.Vector(-8.0, -10.0, 0.0), FreeCAD.Vector(1, 0, 0))
+    h1_p.Placement = FreeCAD.Placement(pos_pz, rot_pz)
+    h2_p = Part.makeCylinder(1.15, 16.0, FreeCAD.Vector(-8.0, 10.0, 0.0), FreeCAD.Vector(1, 0, 0))
+    h2_p.Placement = FreeCAD.Placement(pos_pz, rot_pz)
+    carc_pz = carc_pz.cut(ap_p).cut(seat_p).cut(h1_p).cut(h2_p)
+
+carc_pz = carc_pz.cut(Part.makeBox(12.0, 23.0, 12.0, FreeCAD.Vector(119.0, -11.5, 53.0 - 6.0)))
+carc_pz = carc_pz.cut(Part.makeCylinder(2.0, 12.0, FreeCAD.Vector(106.0, -28.0, H_carc - 6.0), FreeCAD.Vector(0, 0, 1)))
+carc_pz = carc_pz.cut(Part.makeBox(10.0, 36.0, 26.0, FreeCAD.Vector(-2.0, -18.0, 21.0)))
+carc_pz = carc_pz.cut(Part.makeBox(4.0, 18.0, 12.0, FreeCAD.Vector(94.0, -9.0, H_carc - 6.0)))
+for sy in (-1.0, 1.0):
+    carc_pz = carc_pz.cut(Part.makeCylinder(1.65, 15.0, FreeCAD.Vector(108.0, sy * 22.0, H_carc - 10.0), FreeCAD.Vector(0, 0, 1)))
+for px, py in [(24.0, -44.0), (24.0, 44.0), (102.0, -44.0), (102.0, 44.0)]:
+    sy = 1.0 if py > 0 else -1.0
+    lug = Part.makeCylinder(4.0, 10.0, FreeCAD.Vector(px, py, 0.0), FreeCAD.Vector(0, 0, 1))
+    rib = Part.makeBox(8.0, 8.0, 10.0, FreeCAD.Vector(px - 4.0, min(py, sy * (W_carc / 2.0 - t_wall)), 0.0))
+    hole = Part.makeCylinder(1.4, 12.0, FreeCAD.Vector(px, py, -1.0), FreeCAD.Vector(0, 0, 1))
+    carc_pz = carc_pz.fuse(lug).fuse(rib).cut(hole)
+
+obj_carc_pz = doc_carc_pz.addObject("Part::Feature", "CarcasaExternaPiZero")
+obj_carc_pz.Shape = carc_pz
+validate_and_export(doc_carc_pz, obj_carc_pz, "carcasa_externa_pizero_2wd", "carcasa_externa_pizero_freecad.stl")
 
 # Orejetas inferiores M3 integradas a las paredes (24, ±44) y (102, ±44)
 for px, py in [(24.0, -44.0), (24.0, 44.0), (102.0, -44.0), (102.0, 44.0)]:
@@ -214,6 +258,99 @@ for i in range(-4, 5):
 obj_plato = doc_plato.addObject("Part::Feature", "PlatoPortaObjetos")
 obj_plato.Shape = plato
 validate_and_export(doc_plato, obj_plato, "plato_porta_objetos_2wd", "plato_porta_objetos_freecad.stl")
+
+
+# ------------------------------------------------------------------------------
+# 4. TORRETA BASE PUENTE SG90 (Montaje 2x M3 Y=±22 mm + Cavidad SG90 + Arco Flex CSI)
+# ------------------------------------------------------------------------------
+print("\n[4/5] Modelando Torreta Base Puente para Servo SG90...")
+doc_tbase = FreeCAD.newDocument("TorretaBaseSG90")
+span_m3 = 44.0
+h_tbase = 18.0
+sg90_l = 23.2
+sg90_w = 12.6
+
+puente_sup = Part.makeBox(18.0, span_m3 + 11.0, 4.0, FreeCAD.Vector(-9.0, -(span_m3 + 11.0) / 2.0, h_tbase - 4.0))
+pilar_izq = Part.makeBox(18.0, 12.0, h_tbase, FreeCAD.Vector(-9.0, -span_m3 / 2.0 - 5.5, 0.0))
+pilar_der = Part.makeBox(18.0, 12.0, h_tbase, FreeCAD.Vector(-9.0, span_m3 / 2.0 - 6.5, 0.0))
+collar = Part.makeBox(18.0, sg90_l + 11.0, 3.0, FreeCAD.Vector(-9.0, -(sg90_l + 11.0) / 2.0, h_tbase - 1.5))
+
+tbase = puente_sup.fuse(pilar_izq).fuse(pilar_der).fuse(collar)
+# Cavidad central del SG90
+tbase = tbase.cut(Part.makeBox(sg90_w, sg90_l, h_tbase + 6.0, FreeCAD.Vector(-sg90_w / 2.0, -sg90_l / 2.0, -1.0)))
+# Arco inferior para paso de cinta flex CSI-2
+tbase = tbase.cut(Part.makeBox(22.0, 18.0, 9.0, FreeCAD.Vector(-11.0, -9.0, -0.5)))
+# Taladros M2 para orejetas del SG90 (27.5 mm) y M3 para carcasa (44.0 mm)
+for sy in (-1.0, 1.0):
+    tbase = tbase.cut(
+        Part.makeCylinder(0.95, 14.0, FreeCAD.Vector(0.0, sy * 13.75, h_tbase - 8.0), FreeCAD.Vector(0, 0, 1))
+    )
+    tbase = tbase.cut(
+        Part.makeCylinder(1.65, h_tbase + 6.0, FreeCAD.Vector(0.0, sy * (span_m3 / 2.0), -1.0), FreeCAD.Vector(0, 0, 1))
+    )
+
+obj_tbase = doc_tbase.addObject("Part::Feature", "TorretaBaseSG90")
+obj_tbase.Shape = tbase
+validate_and_export(doc_tbase, obj_tbase, "torreta_camara_sg90_base", "torreta_camara_sg90_base_freecad.stl")
+
+
+# ------------------------------------------------------------------------------
+# 5. HORQUILLA GIRATORIA PORTA-CAMARA CSI-2 (25 x 24 mm, 4x M2 21.0 x 12.5 mm)
+# ------------------------------------------------------------------------------
+print("\n[5/5] Modelando Horquilla Giratoria Porta-Cámara CSI-2 (SG90)...")
+doc_tyoke = FreeCAD.newDocument("HorquillaCamaraSG90")
+disco_horn = Part.makeCylinder(10.0, 4.5, FreeCAD.Vector(0.0, 0.0, 0.0), FreeCAD.Vector(0, 0, 1))
+respaldo_cam = Part.makeBox(3.6, 29.4, 27.0, FreeCAD.Vector(-5.3, -14.7, 3.0))
+cartela_l = Part.makeBox(7.0, 3.2, 10.0, FreeCAD.Vector(-3.5, -12.0, 3.0))
+cartela_r = Part.makeBox(7.0, 3.2, 10.0, FreeCAD.Vector(-3.5, 8.8, 3.0))
+
+tyoke = disco_horn.fuse(respaldo_cam).fuse(cartela_l).fuse(cartela_r)
+# Cavidad inferior para brazo (horn) del SG90 y tornillo M2.5 del eje
+tyoke = tyoke.cut(Part.makeCylinder(3.8, 2.5, FreeCAD.Vector(0.0, 0.0, -0.1), FreeCAD.Vector(0, 0, 1)))
+tyoke = tyoke.cut(Part.makeBox(5.2, 14.5, 2.2, FreeCAD.Vector(-2.6, 0.0, -0.1)))
+tyoke = tyoke.cut(Part.makeCylinder(1.4, 10.0, FreeCAD.Vector(0.0, 0.0, -1.0), FreeCAD.Vector(0, 0, 1)))
+# Ventana trasera de ventilación/conector del sensor CSI-2 y 4x taladros M2 (21.0 x 12.5 mm)
+tyoke = tyoke.cut(Part.makeBox(10.0, 12.0, 12.0, FreeCAD.Vector(-8.0, -6.0, 10.0)))
+for sy in (-1.0, 1.0):
+    for zm2 in (7.5, 20.0):
+        tyoke = tyoke.cut(
+            Part.makeCylinder(1.05, 12.0, FreeCAD.Vector(-8.0, sy * 10.5, zm2), FreeCAD.Vector(1, 0, 0))
+        )
+
+obj_tyoke = doc_tyoke.addObject("Part::Feature", "HorquillaCamaraSG90")
+obj_tyoke.Shape = tyoke
+validate_and_export(doc_tyoke, obj_tyoke, "torreta_camara_sg90_horquilla", "torreta_camara_sg90_horquilla_freecad.stl")
+
+# ------------------------------------------------------------------------------
+# 6. SOPORTE ELEVADO FIJO PARA CAMARA CSI-2 (-10° hacia adelante, 38 mm lift)
+# ------------------------------------------------------------------------------
+print("\n[6/6] Modelando Soporte Elevado Fijo para Cámara CSI-2...")
+doc_cam = FreeCAD.newDocument("SoporteCamaraFija")
+base_l = Part.makeBox(11.0, 12.0, 4.5, FreeCAD.Vector(-5.5, -27.5, 0.0))
+base_r = Part.makeBox(11.0, 12.0, 4.5, FreeCAD.Vector(-5.5, 15.5, 0.0))
+pilar_l = Part.makeBox(8.0, 7.5, 38.0, FreeCAD.Vector(-2.0, -19.0, 0.0))
+pilar_r = Part.makeBox(8.0, 7.5, 38.0, FreeCAD.Vector(-2.0, 11.5, 0.0))
+cuna_cam = Part.makeBox(4.5, 33.4, 28.4, FreeCAD.Vector(4.0, -16.7, 23.8))
+cuna_cam.rotate(FreeCAD.Vector(6.0, 0.0, 38.0), FreeCAD.Vector(0, 1, 0), 10.0)
+puente_tras = Part.makeBox(6.0, 36.0, 8.0, FreeCAD.Vector(-1.5, -18.0, 30.0))
+
+mast = base_l.fuse(base_r).fuse(pilar_l).fuse(pilar_r).fuse(cuna_cam).fuse(puente_tras)
+for sy in (-1.0, 1.0):
+    mast = mast.cut(Part.makeCylinder(1.65, 10.0, FreeCAD.Vector(0.0, sy * 22.0, -1.0), FreeCAD.Vector(0, 0, 1)))
+
+lente_cut = Part.makeCylinder(5.75, 18.0, FreeCAD.Vector(-3.0, 0.0, 38.0), FreeCAD.Vector(1, 0, 0))
+lente_cut.rotate(FreeCAD.Vector(6.0, 0.0, 38.0), FreeCAD.Vector(0, 1, 0), 10.0)
+mast = mast.cut(lente_cut)
+
+for sy in (-1.0, 1.0):
+    for sz in (-1.0, 1.0):
+        m2_cut = Part.makeCylinder(1.05, 14.0, FreeCAD.Vector(0.0, sy * 10.5, 38.0 + sz * 6.25), FreeCAD.Vector(1, 0, 0))
+        m2_cut.rotate(FreeCAD.Vector(6.0, 0.0, 38.0), FreeCAD.Vector(0, 1, 0), 10.0)
+        mast = mast.cut(m2_cut)
+
+obj_cam = doc_cam.addObject("Part::Feature", "SoporteCamaraFija")
+obj_cam.Shape = mast
+validate_and_export(doc_cam, obj_cam, "soporte_camara_fija", "soporte_camara_fija_freecad.stl")
 
 print("\n" + "=" * 80)
 print("ACTUALIZACIÓN FREECAD COMPLETADA CON ÉXITO")

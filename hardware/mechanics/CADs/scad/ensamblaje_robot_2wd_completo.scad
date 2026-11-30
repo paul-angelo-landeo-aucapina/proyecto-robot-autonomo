@@ -6,11 +6,14 @@
 use <chasis_base_mdf_2wd.scad>
 use <carcasa_externa_2wd.scad>
 use <plato_porta_objetos_2wd.scad>
+use <soporte_camara_fija.scad>
 
 $fn = 36;
 
 /* [Configuración de Visualización] */
 modo_vista = "carcasa_transparente"; // ["completo", "sin_plato", "solo_mecanica", "carcasa_transparente"]
+modo_pcb = "ajv_v3_pizero";          // ["ajv_v2_esp32s3", "ajv_v3_pizero"]
+mostrar_camara_fija = true;
 mostrar_suelo = true;
 
 // Cotas globales (mm)
@@ -143,15 +146,29 @@ module ensamblaje_completo_2wd() {
     // Carcasa externa alineada exactamente sin desfase
     if (modo_vista == "completo" || modo_vista == "sin_plato") {
         translate([0, 0, z_base_sup])
-            carcasa_externa_2wd();
+            carcasa_externa_2wd(
+                n_oled = (modo_pcb == "ajv_v3_pizero") ? 1 : 2,
+                tof_cfg = (modo_pcb == "ajv_v3_pizero") ? "frontal_trasero" : "dual_frontal",
+                con_soporte_cam = mostrar_camara_fija
+            );
     } else if (modo_vista == "carcasa_transparente") {
         color([0.22, 0.52, 0.84, 0.32])
         translate([0, 0, z_base_sup])
-            carcasa_externa_2wd();
+            carcasa_externa_2wd(
+                n_oled = (modo_pcb == "ajv_v3_pizero") ? 1 : 2,
+                tof_cfg = (modo_pcb == "ajv_v3_pizero") ? "frontal_trasero" : "dual_frontal",
+                con_soporte_cam = mostrar_camara_fija
+            );
     }
 
-    // Plato porta-objetos compacto centrado en X=85 mm (X=32.5..137.5 mm)
-    if (modo_vista == "completo" || modo_vista == "carcasa_transparente") {
+    // Mástil elevado fijo para cámara CSI-2 (-10° hacia adelante, X=108 mm, Z=93..131 mm)
+    if (mostrar_camara_fija && modo_vista != "solo_mecanica") {
+        translate([108.0, 0, z_techo_carcasa])
+            soporte_camara_fija();
+    }
+
+    // Plato porta-objetos compacto centrado en X=85 mm (si no se monta soporte superior)
+    if (!mostrar_camara_fija && (modo_vista == "completo" || modo_vista == "carcasa_transparente")) {
         translate([85.0 - 52.5, 0, z_techo_carcasa])
             plato_porta_objetos_2wd();
     }

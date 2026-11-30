@@ -28,6 +28,9 @@ pitch_tof = 3.0;
 // Displays OLED SSD1306 0.96" I2C (PCB ~27.0 x 27.0 mm, ventana activa 22.5 x 11.5 mm)
 z_oled = 53.0;          // Z mundo = 19 + 53 = 72 mm
 tilt_oled = 28.0;       // Inclinación frontal-superior hacia el usuario
+cantidad_oled = 1;      // 2 para AJV v2.0 (ESP32-S3), 1 centrado para AJV-PiZero v3.1
+config_tof = "frontal_trasero"; // ["dual_frontal", "frontal_trasero"]
+habilitar_torreta_camara = true; // Anclajes M3 frontales y ranura para cinta flex CSI-2
 
 module cuna_tof_positivo() {
     rotate([0, -pitch_tof, 0])
@@ -75,7 +78,11 @@ module alojamiento_oled_negativo() {
     }
 }
 
-module carcasa_externa_2wd() {
+module carcasa_externa_2wd(
+    n_oled = cantidad_oled,
+    tof_cfg = config_tof,
+    con_soporte_cam = habilitar_torreta_camara
+) {
     color([0.22, 0.52, 0.84])
     difference() {
         union() {
@@ -95,13 +102,22 @@ module carcasa_externa_2wd() {
                 translate([112,  (W_cuerpo/2 - 14), H_cuerpo - 4]) cylinder(r=8, h=4);
             }
 
-            // Cunas ToF frontales integradas (±20° yaw)
-            translate([L_carc - 13.0, -24.0, z_tof])
-                rotate([0, 0, -20])
-                cuna_tof_positivo();
-            translate([L_carc - 13.0,  24.0, z_tof])
-                rotate([0, 0,  20])
-                cuna_tof_positivo();
+            // Cunas ToF según topología seleccionada
+            if (tof_cfg == "dual_frontal") {
+                translate([L_carc - 13.0, -24.0, z_tof])
+                    rotate([0, 0, -20])
+                    cuna_tof_positivo();
+                translate([L_carc - 13.0,  24.0, z_tof])
+                    rotate([0, 0,  20])
+                    cuna_tof_positivo();
+            } else {
+                // Frontal centrado (0° yaw) y Trasero centrado (180° yaw sobre ventana USB)
+                translate([L_carc - 14.0, 0.0, 28.0])
+                    cuna_tof_positivo();
+                translate([8.0, 0.0, 58.0])
+                    rotate([0, 0, 180])
+                    cuna_tof_positivo();
+            }
         }
 
         // 2. Vaciado interior (aloja PCB AJV 90 x 150 mm, ESP32-S3 y cables)
@@ -127,19 +143,43 @@ module carcasa_externa_2wd() {
             rotate([-90, 0, 0])
             cylinder(r=r_arco_rueda, h=w_arco_rueda);
 
-        // 4. Vaciados de los 2x ToF VL53L0X (±20° yaw, +3° pitch)
-        translate([L_carc - 13.0, -24.0, z_tof])
-            rotate([0, 0, -20])
-            cuna_tof_negativo();
-        translate([L_carc - 13.0,  24.0, z_tof])
-            rotate([0, 0,  20])
-            cuna_tof_negativo();
+        // 4. Vaciados de los 2x ToF VL53L0X
+        if (tof_cfg == "dual_frontal") {
+            translate([L_carc - 13.0, -24.0, z_tof])
+                rotate([0, 0, -20])
+                cuna_tof_negativo();
+            translate([L_carc - 13.0,  24.0, z_tof])
+                rotate([0, 0,  20])
+                cuna_tof_negativo();
+        } else {
+            // ToF Frontal (0°) en nariz + ToF Trasero (180°) sobre ventana USB/antena
+            translate([L_carc - 14.0, 0.0, 28.0])
+                cuna_tof_negativo();
+            translate([8.0, 0.0, 58.0])
+                rotate([0, 0, 180])
+                cuna_tof_negativo();
+        }
 
-        // 5. Ventanas frontales-superiores para 2x Pantallas OLED SSD1306 I2C
-        translate([125.0, -20.0, z_oled])
-            alojamiento_oled_negativo();
-        translate([125.0,  20.0, z_oled])
-            alojamiento_oled_negativo();
+        // 5. Ventanas frontales-superiores para Pantallas OLED SSD1306 I2C (2 laterales o 1 centrada)
+        if (n_oled >= 2) {
+            translate([125.0, -20.0, z_oled])
+                alojamiento_oled_negativo();
+            translate([125.0,  20.0, z_oled])
+                alojamiento_oled_negativo();
+        } else {
+            translate([125.0,  0.0, z_oled])
+                alojamiento_oled_negativo();
+        }
+
+        // 5b. Anclajes M3 frontales en techo para soporte fijo de cámara (X=108, Y=±22) y ranura flex CSI-2
+        if (con_soporte_cam) {
+            for (sy = [-1, 1]) {
+                translate([108.0, sy * 22.0, H_cuerpo - 10.0])
+                    cylinder(d=3.3, h=15.0);
+            }
+            translate([96.0, 0, H_cuerpo - 2.0])
+                cube([4.0, 18.0, 10.0], center=true);
+        }
 
         // 6. Puerto acústico para micrófono I2S INMP441 (superior derecho)
         translate([106.0, -28.0, H_cuerpo - 5.0])

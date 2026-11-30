@@ -53,6 +53,7 @@ private:
     float _targetHeading;
     float _headingIntegral;
     uint32_t _stateTimer;
+    int8_t _pivotSign = 1; // Alternates pivot turn direction when using single front ToF
 
     int16_t _baseForwardSpeed = 160; // Base forward PWM for TT motors (smooth cruise)
 

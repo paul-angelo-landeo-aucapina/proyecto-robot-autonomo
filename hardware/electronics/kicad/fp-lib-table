@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "ajv_lib")(type "KiCad")(uri "${KIPRJMOD}/ajv_lib.pretty")(options "")(descr "AJV Robot Footprints"))
+)

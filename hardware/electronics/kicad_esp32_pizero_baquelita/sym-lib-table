@@ -1,0 +1,4 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "ajv_baquelita_lib")(type "KiCad")(uri "${KIPRJMOD}/ajv_baquelita_lib.kicad_sym")(options "")(descr "AJV Bakelite Modules"))
+)

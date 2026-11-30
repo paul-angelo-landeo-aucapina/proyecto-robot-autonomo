@@ -91,19 +91,38 @@ Ambos sensores `VL53L0X` comparten la dirección de fábrica `0x29`:
 
 ---
 
-## 4. Archivos de Diseño KiCad (`hardware/electronics/kicad/`)
+## 4. Archivos de Diseño KiCad (`hardware/electronics/`)
 
+### A. Variante `AJV v2.0` — `ESP32-S3-DevKitC-1` Standalone + Dual OLED (`hardware/electronics/kicad/`)
 - [`ajv_robot_2wd.kicad_pro`](kicad/ajv_robot_2wd.kicad_pro): Proyecto KiCad 10 con clases de red (`Default` $0.25\text{ mm}$, `Power_3V3` $0.50\text{ mm}$, `Power_HighCurrent` $0.80\text{ mm}$).
 - [`ajv_robot_2wd.kicad_sch`](kicad/ajv_robot_2wd.kicad_sch): Esquemático completo verificado con **0 errores y 0 advertencias ERC**.
 - [`ajv_robot_2wd.kicad_pcb`](kicad/ajv_robot_2wd.kicad_pcb): PCB 2 capas de **$90.0 \times 150.0\text{ mm}$** con ruteo a $45^\circ$, taladros M3 en $(18,\pm 37)\text{ mm}$ y $(124,\pm 37)\text{ mm}$ alineados al chasis MDF, verificado con **0 errores DRC y 0 redes sin conectar**.
 - [`ajv_robot_2wd.step`](kicad/ajv_robot_2wd.step), [`ajv_robot_2wd_bom.csv`](kicad/ajv_robot_2wd_bom.csv) y [`gerbers/`](kicad/gerbers/): Exportables mecánicos 3D, lista de materiales y archivos de fabricación RS-274X + Excellon.
 
+### B. Variante `AJV-PiZero v3.1` — `DOIT ESP32 DevKit v1 (30 pines)` + `Raspberry Pi Zero 2 W` + Cámara CSI-2 Fija + ToF Frontal/Trasero (`hardware/electronics/kicad_esp32_pizero/`)
+- [`ajv_esp32_pizero.kicad_pro`](kicad_esp32_pizero/ajv_esp32_pizero.kicad_pro), [`ajv_esp32_pizero.kicad_sch`](kicad_esp32_pizero/ajv_esp32_pizero.kicad_sch) y [`ajv_esp32_pizero.kicad_pcb`](kicad_esp32_pizero/ajv_esp32_pizero.kicad_pcb): Placa portadora de **$90.0 \times 150.0\text{ mm}$** (mismo patrón M3 del chasis MDF) verificada con **0 infracciones ERC, 0 infracciones DRC y 0 elementos sin conectar**.
+- **Arquitectura Distribuida de Visión Fija y Percepción Bidireccional**:
+  - **Regulador Buck `5 V` (`U3 MP1584EN_5V_SYS`) + Fusible `2.5 A` (`F1`)**: Alimenta limpiamente la **Raspberry Pi Zero 2 W (`U6`, Face-Up con 4× M2.5)** y el **DOIT ESP32 DevKit v1 de 30 pines (`U1`)**, sin carga de servomotor al emplear mástil de cámara fija elevada (`-10°`).
+  - **Distribución ToF Frontal (`J5`, `0°`, `0x30`) + Trasera (`J6` en borde trasero, `180°`, `0x29`)**: Permite medir simultáneamente distancia hacia pared/objetivo delantero y trasero y protege la marcha atrás (`NAV_BACKUP`).
+  - **Puente Serial `UART2` Protegido ($3.3\text{ V}$)**: `GPIO 16 (RX2)` y `GPIO 17 (TX2)` del ESP32 se comunican con `GPIO 14 (TXD0)` y `GPIO 15 (RXD0)` de la Pi Zero 2 W a través de resistencias serie de $330\text{ }\Omega$ (`R8`, `R9`).
+  - **Periféricos del Controlador ESP32 (`30 pines`)**: `TB6612FNG` (`STBY=25` con pull-down `R10` de $10\text{ k}\Omega$, `PWMA=18, AIN1=19, AIN2=23, PWMB=5, BIN1=26, BIN2=27`), `I2C0` (`SDA=21, SCL=22, XSHUT=32/33, INT=35`), `I2C1` (`SDA1=4, SCL1=14` para **1x pantalla OLED `SSD1306` en `0x3C`**, conector `J7`), micrófono `INMP441` (`SCK=15, WS=2, SD=39` usando `GPIO 39` solo-entrada para dejar `GPIO 12 MTDI` libre), sensor `VBAT` (`GPIO 34`) y expansión de 7 pines (`J9`, incluyendo `GPIO 13`).
+- [`ajv_esp32_pizero.step`](kicad_esp32_pizero/ajv_esp32_pizero.step), [`ajv_esp32_pizero_bom.csv`](kicad_esp32_pizero/ajv_esp32_pizero_bom.csv) y [`gerbers/`](kicad_esp32_pizero/gerbers/): Modelo STEP 3D, lista de materiales BOM y 24 capas Gerber + archivo de taladros Excellon.
+
+### C. Versión en Baquelita Perforada Simple Cara — KiCad 10 Nativo (`kicad_esp32_pizero_baquelita/`) y Mapas (`perfboard_pizero/`)
+- **[`GUIA_PLACA_PERFORADA_PIZERO.md`](GUIA_PLACA_PERFORADA_PIZERO.md)**: Guía paso a paso para construir **`AJV-PiZero v3.1`** sobre placa perforada fenólica de una sola cara de cobre (`9 × 15 cm`, paso `2.54 mm`).
+- **Proyecto KiCad 10 Nativo 100% *Through-Hole* ([`kicad_esp32_pizero_baquelita/`](kicad_esp32_pizero_baquelita/))**:
+  - [`ajv_esp32_pizero_baquelita.kicad_pro`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita.kicad_pro), [`.kicad_sch`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita.kicad_sch) (**`0` infracciones ERC**), [`.kicad_pcb`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita.kicad_pcb) (**`0` infracciones DRC**, **`0` elementos no conectados**, `187 / 187` pads alineados exactos a grilla `2.54 mm`, `0` planos de cobre continuos).
+  - **Estrella de Masa Formal (`Device:NetTie_2`)**: `NT1` (`PGND <-> SW_GND` junto a `J1-`) y `NT2` (`SW_GND <-> DGND`), más etapa anti-brownout **`1N5822` (`D2`) + `470 µF / 16 V` (`C10`)** alimentando `MP1584EN` (`U3`) y soporte `4× M2.5` para `RPi Zero 2 W Face-Up` (`U6`).
+  - **Exportables para fabricación/armado**: [`ajv_esp32_pizero_baquelita_B_Cu_mirror.pdf`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita_B_Cu_mirror.pdf) (`1:1` espejado), [`ajv_esp32_pizero_baquelita_Top.pdf`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita_Top.pdf), [`ajv_esp32_pizero_baquelita_bom.csv`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita_bom.csv) (`43` ítems THT), [`ajv_esp32_pizero_baquelita.step`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita.step), [`gerbers/`](kicad_esp32_pizero_baquelita/gerbers/) y renders [`ajv_esp32_pizero_baquelita_top.png`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita_top.png) / [`ajv_esp32_pizero_baquelita_bottom.png`](kicad_esp32_pizero_baquelita/ajv_esp32_pizero_baquelita_bottom.png).
+- **Mapas SVG/PNG y BOM manual (`perfboard_pizero/`)**: [`perfboard_pizero_layout.py`](perfboard_pizero/perfboard_pizero_layout.py), [`perfboard_top_layout.png`](perfboard_pizero/perfboard_top_layout.png), [`perfboard_bottom_busbars.png`](perfboard_pizero/perfboard_bottom_busbars.png) y [`ajv_esp32_pizero_perfboard_bom.csv`](perfboard_pizero/ajv_esp32_pizero_perfboard_bom.csv).
+
 ---
 
-## 5. Presupuesto de Potencia y Autonomía
+## 5. Presupuesto de Potencia y Autonomía (`2S 18650 @ 2000 mAh`)
 
-- **Capacidad de Batería:** Pack `2S 18650` = $7.4\text{ V nominal}$ ($8.4\text{ V}$ plena carga), $2200\text{ mAh}$ ($16.28\text{ Wh}$).
-- **Consumo Promedio Estimado:**
-  - `ESP32-S3` + sensores (`MPU6050` + `2x VL53L0X`) + `2x SSD1306` + `INMP441` + `2x TT` en crucero: $\sim 430\text{ mA}$ promedio.
-  - Autonomía teórica continua: $\frac{2200\text{ mAh}}{430\text{ mA}} \approx 5.1\text{ horas}$.
-- **Seguridad:** Fusible rápido de $2.0\text{ A}$ en serie tras el interruptor principal y desacoplo electrolítico de $470\text{ }\mu\text{F}$ sobre `VM`.
+- **Capacidad del Pack Evaluado:** `2x 18650` de $3.7\text{ V}$ a $2000\text{ mAh}$ en serie (`2S` = $7.4\text{ V}$ nominal, $14.80\text{ Wh}$ nominales / $13.02\text{ Wh}$ útiles al $88\%$ DoD, celdas de descarga continua $\ge 5\text{ A}$).
+- **Variante `AJV v2.0` (`ESP32-S3` Standalone + Dual OLED + `INMP441`)**:
+  - Consumo total medio (lógica $1.03\text{ W}$ + motores en crucero $3.20\text{ W}$): $\sim 4.40\text{ W}$ ($\sim 0.59\text{ A}$ en batería `2S`) $\rightarrow$ **$\sim 178\text{ minutos}$ ($2.96\text{ horas}$)**.
+- **Variante `AJV-PiZero v3.1` (`DOIT ESP32 30P` + `RPi Zero 2 W` + Cámara CSI-2 Fija + ToF Frontal/Trasero + `1x OLED` + `INMP441`)**:
+  - La pantalla OLED única (`0x3C`, $\sim 0.065\text{ W}$) y el micrófono `INMP441` ($\sim 0.005\text{ W}$) suman apenas **$0.07\text{ W}$ (< $1\%$ del consumo total)**.
+  - Consumo total medio (Pi Zero 2 W con inferencia NCNN + cámara $2.50\text{ W}$ + ESP32 sin Wi-Fi $0.40\text{ W}$ + sensores/OLED/Mic $0.21\text{ W}$ convertidos a $\eta = 86\% \rightarrow 3.62\text{ W}$ en batería, más $3.20\text{ W}$ motrices): **$6.82\text{ W}$ ($\sim 0.92\text{ A}$ medios en `2S`, picos transitorios $\sim 2.40\text{ A}$ con fusible `F1` de $2.5\text{ A}$)** $\rightarrow$ **$\sim 115\text{ minutos}$ ($1.91\text{ horas}$)** de autonomía continua.

@@ -28,7 +28,10 @@ software/ai_training/
 │   ├── launch_simulacion.launch.py
 │   └── launch_rampa_y_plano.launch.py
 │
-├── training/               <- Algoritmos de aprendizaje por refuerzo y control
+├── training/               <- Algoritmos de aprendizaje por refuerzo, visión YOLO y control
+│   ├── rpi_zero2w_vision_node.py      <- Nodo de visión CSI-2 + NCNN + servo SG90 para Raspberry Pi Zero 2 W
+│   ├── 03_optimize_export.py          <- Exportador de modelos YOLO a NCNN / ONNX FP16
+│   ├── 04_yolo_camera_robot_tracker.py<- Rastreador visual PD con cámara y watchdog serial
 │   ├── train_point_to_point_rl.py     <- DQN PyTorch acelerado por GPU (NVIDIA CUDA)
 │   ├── train_evasion_rl.py            <- Evasión reactiva ToF mediante nodos ROS 2
 │   ├── entrenamiento_gazebo_online.py <- Sintonización de ganancias online en Gazebo

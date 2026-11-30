@@ -83,8 +83,9 @@ class RobotChasisConfig:
     masa_motores_ruedas_kg: float = 0.160   # 2x motores TT + 2x ruedas + caster frontal = 160 g
     masa_pcb_ajv_kg: float = 0.045          # PCB AJV FR4 90x150 mm + headers/conectores = 45 g
     masa_electronica_kg: float = 0.090      # ESP32-S3-DevKitC + TB6612 + MPU6050 + 2x ToF + 2x SSD1306 + INMP441 + Buck = 90 g
-    masa_bateria_2s_kg: float = 0.095       # Pack 2S 18650 + portapilas = 95 g
-    masa_carcasa_3d_kg: float = 0.068       # Carcasa superior + bandeja kompakta PETG/PLA = 68 g
+    masa_bateria_2s_kg: float = 0.095       # Pack 2S 18650 (2x 2000 mAh) + portapilas = 95 g
+    masa_carcasa_3d_kg: float = 0.068       # Carcasa superior + bandeja/soporte PETG/PLA = 68 g
+    masa_pizero_cam_sg90_kg: float = 0.000  # Masa adicional módulo RPi Zero 2W + Cámara CSI + SG90 + 2do Buck (65 g en modo pizero)
 
     @property
     def masa_tara_robot_kg(self) -> float:
@@ -96,6 +97,7 @@ class RobotChasisConfig:
             + self.masa_electronica_kg
             + self.masa_bateria_2s_kg
             + self.masa_carcasa_3d_kg
+            + self.masa_pizero_cam_sg90_kg
         )
 
 
@@ -340,6 +342,48 @@ def graficar_curvas_operativas_robot(c: RobotChasisConfig, img_path: str):
     return img_path
 
 
+def simular_autonomia_bateria_2s(modo: str = "esp32s3"):
+    """
+    Evalúa el balance energético y la autonomía con 2 baterías 18650 de 3.7V a 2000 mAh en serie (2S = 7.4V).
+    """
+    v_nom = 7.4
+    cap_ah = 2.0
+    e_total_wh = v_nom * cap_ah          # 14.80 Wh nominales
+    e_util_wh = e_total_wh * 0.88        # 13.02 Wh útiles antes del corte seguro a 6.4V (3.2V/celda)
+    eta_buck = 0.86
+
+    if modo == "pizero":
+        p_logic_5v_w = (
+            2.50  # Raspberry Pi Zero 2 W + Cámara CSI-2 fija con inferencia NCNN activa (~500 mA @ 5V)
+            + 0.40  # DOIT ESP32 DevKit v1 30-pin como controlador en tiempo real sin Wi-Fi (~80 mA @ 5V)
+            + 0.21  # 1x OLED SSD1306 (0x3C) + Mic INMP441 + ToF Frontal/Trasero + MPU6050 (~65 mA @ 3.3V)
+        )
+        i_peak_2s_a = 2.40  # Pico transitorio sin carga de servo SG90 (motores + RPi pico)
+    else:
+        p_logic_5v_w = (
+            0.75  # ESP32-S3-DevKitC-1 activo
+            + 0.28  # 2x OLED SSD1306 + INMP441 + 2x VL53L0X + MPU6050
+        )
+        i_peak_2s_a = 1.90
+
+    p_logic_batt_w = p_logic_5v_w / eta_buck
+    p_motores_crucero_w = 3.20  # 2x Motores TT en marcha promedio interior (~430 mA combinados @ 7.4V)
+    p_total_w = p_logic_batt_w + p_motores_crucero_w
+    i_media_2s_a = p_total_w / v_nom
+    t_horas = e_util_wh / p_total_w
+    t_min = t_horas * 60.0
+
+    print("=" * 85)
+    print(f"ANÁLISIS ENERGÉTICO Y AUTONOMÍA (PACK 2S 18650: 2x 3.7V @ 2000 mAh | MODO: {modo.upper()})")
+    print(f"  Energía Nominal / Útil (88% DoD):       {e_total_wh:.2f} Wh / {e_util_wh:.2f} Wh")
+    print(f"  Potencia Lógica + Sensores (en Batería):{p_logic_batt_w:.2f} W (Regulada 5V/3.3V: {p_logic_5v_w:.2f} W)")
+    print(f"  Potencia Motriz Promedio (2x TT):       {p_motores_crucero_w:.2f} W")
+    print(f"  Potencia Total Media del Sistema:       {p_total_w:.2f} W (Corriente media 2S: {i_media_2s_a:.2f} A)")
+    print(f"  Corriente Pico Transitoria Estimada:    {i_peak_2s_a:.2f} A (Fusible F1 recomendado: 2.5 A)")
+    print(f"  Autonomía Continua Estimada:            {t_min:.0f} minutos ({t_horas:.2f} horas)")
+    print("=" * 85)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Simulación física, motriz y estructural del Robot Autónomo 2WD (MDF)"
@@ -349,6 +393,13 @@ def main():
         type=float,
         default=1.0,
         help="Carga útil a evaluar en el plato porta-objetos (en kg, ej. 1.0)",
+    )
+    parser.add_argument(
+        "--mode",
+        type=str,
+        choices=["esp32s3", "pizero"],
+        default="esp32s3",
+        help="Variante electrónica: 'esp32s3' (AJV v2.0) o 'pizero' (AJV-PiZero v3.1 cámara fija + ToF F/R)",
     )
     parser.add_argument(
         "--output-img",
@@ -363,11 +414,12 @@ def main():
     )
     args = parser.parse_args()
 
-    cfg = RobotChasisConfig()
+    cfg = RobotChasisConfig(masa_pizero_cam_sg90_kg=0.042 if args.mode == "pizero" else 0.0)
     imprimir_resumen_configuracion(cfg)
     calcular_capacidad_dinamica_motriz(cfg)
     calcular_resistencia_estructural_base(cfg)
     simular_balance_centro_gravedad(cfg, m_payload_kg=args.payload)
+    simular_autonomia_bateria_2s(modo=args.mode)
 
     if not args.no_plot:
         if args.output_img:

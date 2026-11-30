@@ -60,7 +60,7 @@ graph TD
 
 ## 3. Organización de Subdirectorios
 
-- **[`firmware/`](firmware/):** **[Activo]** Firmware C++17 para `ESP32-S3-DevKitC-1` (PlatformIO / Arduino Core 3.x), drivers `TB6612FNG`, `MPU6050`, `2x VL53L0X`, `2x SSD1306 OLED` e `INMP441`.
+- **[`firmware/`](firmware/):** **[Activo]** Firmware C++17 dual-target (`[env:esp32-s3-devkitc-1]` para `AJV v2.0` con ToF frontal dual $\pm 20^\circ$ y `[env:esp32doit-devkit-v1]` para `AJV-PiZero v3.1` con ToF **Frontal $0^\circ$ + Trasero $180^\circ$**), con drivers `TB6612FNG`, `MPU6050`, `2x VL53L0X`, `SSD1306 OLED` (dual o único `0x3C`), `INMP441` y puente `UART2` con Raspberry Pi Zero 2 W.
 - **[`ai_training/`](ai_training/):** **[Activo]** Simulación física, mundos SDF, modelo URDF actualizado, entrenamiento DQN PyTorch y simulador visual 2D. Consultar el [README de ai_training](ai_training/README.md).
 - **`core_control/` y `simulation/`:** Marcadores de espacio reservados para futura expansión de nodos ROS 2 distribuidos.
 
