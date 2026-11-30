@@ -11,24 +11,24 @@
 #include <Wire.h>
 #include <VL53L0X.h>
 
-#define PIN_I2C_SDA      21
-#define PIN_I2C_SCL      22
+#define PIN_I2C_SDA      8
+#define PIN_I2C_SCL      9
 
-#define PIN_XSHUT_LEFT   18
-#define PIN_XSHUT_RIGHT  19
+#define PIN_XSHUT_LEFT   10
+#define PIN_XSHUT_RIGHT  11
 
-#define PIN_TB6612_STBY  4
-#define PIN_MOTOR_L_IN1  25
-#define PIN_MOTOR_L_IN2  26
-#define PIN_MOTOR_L_PWM  27
+#define PIN_TB6612_STBY  47
+#define PIN_MOTOR_L_IN1  17
+#define PIN_MOTOR_L_IN2  18
+#define PIN_MOTOR_L_PWM  16
 
-#define PIN_MOTOR_R_IN1  14
-#define PIN_MOTOR_R_IN2  12
-#define PIN_MOTOR_R_PWM  13
+#define PIN_MOTOR_R_IN1  41
+#define PIN_MOTOR_R_IN2  40
+#define PIN_MOTOR_R_PWM  42
 
 #define MPU6050_ADDR         0x68
 #define VL53L0X_ADDR_LEFT    0x30
-#define VL53L0X_ADDR_RIGHT   0x31
+#define VL53L0X_ADDR_RIGHT   0x29
 
 #define PWM_FREQ         20000
 #define PWM_RESOLUTION   8

@@ -81,8 +81,8 @@ sequenceDiagram
 
 La arquitectura de comunicación desacoplada por WebSockets permite ejecutar la interfaz desde múltiples plataformas:
 
-### Opción A: Dashboard Web React (Inmediato)
-El proyecto incluye un componente de panel de control listo para usar en [`software/ai_training/script entrenamiento.js`](../software/ai_training/script%20entrenamiento.js):
+### Opción A: Dashboard Web React (Referencia de Especificación)
+Esta especificación define el contrato de panel de control web conectándose al endpoint WebSocket (`ws://192.168.4.1:81`) cuando se habilite el servidor AP/WebSockets en el `ESP32-S3`. *(Nota: el borrador histórico `script entrenamiento.js` fue retirado del repositorio durante la refactorización hacia el firmware C++ PlatformIO en [`software/firmware/`](../software/firmware/)).*
 1. Iniciar un proyecto web liviano con [Vite](https://vitejs.dev/):
    ```bash
    npm create vite@latest robot-dashboard -- --template react

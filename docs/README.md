@@ -1,40 +1,37 @@
-# Robot Móvil Autónomo con Estabilización Inercial y Evasión Reactiva de Obstáculos
+# Robot Móvil Autónomo con Estabilización Inercial, Dual OLED, Audio I2S y Evasión ToF
 
 ---
 
 ## 1. Descripción del Proyecto
 
-El proyecto consiste en el diseño, desarrollo e integración de una plataforma robótica móvil autónoma de configuración diferencial (2WD + rueda loca posterior) orientada a la navegación en interiores. El robot opera de forma completamente autónoma en tiempo real, ejecutando tareas de exploración de entornos, mantenimiento de rumbo y evasión dinámica de obstáculos.
+El proyecto consiste en el diseño, desarrollo e integración de una plataforma robótica móvil autónoma de configuración diferencial (**2WD + rueda loca frontal**) sobre chasis **MDF (`14.9 × 10.0 / 15.0 cm`)** y tarjeta portadora modular **AJV (`9.0 × 15.0 cm`)** diseñada en **KiCad**, orientada a la navegación en interiores.
 
 ### Objetivos Operativos y Funcionales
-1. **Desplazamiento Rectilíneo Estabilizado (*Heading Hold*):** Los motores reductores de bajo costo (tipo TT amarillos) presentan asimetrías mecánicas que desvían al vehículo. El robot emplea el giróscopo del sensor inercial **MPU6050 (eje Z)** para computar el error angular acumulado respecto al rumbo deseado y corregir el PWM diferencial en tiempo real mediante un controlador Proporcional-Integral (PI), garantizando trayectorias rectas precisas sin requerir encoders mecánicos de rueda.
-2. **Percepción Frontal y Evasión Reactiva:** Mediante dos sensores de tiempo de vuelo **VL53L0X (ToF)**, el robot mide la distancia milimétrica hacia obstáculos en los sectores frontales izquierdo y derecho. Si un obstáculo ingresa en la zona de frenado ($< 180\text{ mm}$), la máquina de estados detiene la marcha, evalúa cuál lado tiene mayor espacio libre, y ejecuta un giro pivote calibrado sobre su propio eje (ej. $\pm 90^\circ$) monitoreado por el giróscopo antes de reanudar el avance.
-3. **Parada de Emergencia y Retroceso de Seguridad:** En caso de detectar una barrera crítica imprevista a menos de $80\text{ mm}$, el robot ejecuta un frenado electrónico activo (*active braking*) por puente H, retrocede $250\text{ ms}$ para liberar el cono de detección y rota en búsqueda de un corredor despejado.
-4. **Telemetría y Control Bidireccional:** El microcontrolador emite diagnósticos continuos a $50\text{ Hz}$ por puerto serial (y expandible a WebSockets/Wi-Fi nativo del ESP32), informando el ángulo de orientación, velocidad angular, lecturas de distancia y estado de la máquina de navegación.
+1. **Desplazamiento Rectilíneo Estabilizado (*Heading Hold*):** Los motores reductores TT amarillos ($1:48$) presentan asimetrías mecánicas. El robot utiliza el giróscopo del sensor inercial **MPU6050 (eje Z)** para corregir el PWM diferencial en tiempo real mediante un controlador Proporcional-Integral (PI) a $50\text{ Hz}$ sin requerir encoders de rueda.
+2. **Percepción Frontal y Evasión Reactiva:** Mediante dos sensores de tiempo de vuelo **VL53L0X (ToF)** orientados a $\pm 20^\circ$, mide la distancia milimétrica hacia obstáculos frontales. Al ingresar en la zona de frenado ($< 180\text{ mm}$), frena y pivota $\pm 90^\circ$ hacia el lado con mayor espacio libre monitoreado por el giróscopo.
+3. **Parada de Emergencia y Retroceso de Seguridad:** Ante un obstáculo crítico a menos de $80\text{ mm}$, ejecuta frenado activo por puente H (**TB6612FNG**), retrocede $250\text{ ms}$ y gira buscando una ruta despejada.
+4. **Visualización Local Dual OLED y Captura Acústica I2S:** Incorpora **2 pantallas OLED SSD1306 I2C** (en bus dedicado `I2C1`) para mostrar estado de navegación, distancias ToF, rumbo, nivel de batería 2S y actividad acústica capturada por el micrófono **INMP441 (I2S)**.
+5. **Telemetría Serial y Ecosistema IA:** El **ESP32-S3-DevKitC-1** emite diagnósticos por consola USB/Serial a $115200\text{ baudios}$ (cada $250\text{ ms}$) y conserva compatibilidad de políticas con el módulo de entrenamiento DQN en Python/Gazebo.
 
 ---
 
 ## 2. Componentes a Usar
 
-La selección de partes aprovecha los sensores, módulos de potencia lógica y microcontroladores disponibles en el inventario del equipo, requiriendo únicamente la incorporación de la planta motriz y la fuente de energía:
-
 ### Lista de Materiales (BOM)
 
 | Categoría | Componente y Especificación | Estado |
 |---|---|:---:|
-| **Cómputo** | Tarjeta de desarrollo ESP32 / ESP32-S3 (lógica 3.3V) | **Disponible** |
-| **Sensórica** | Módulo MPU6050 (Acelerómetro + Giróscopo 6-DOF) | **Disponible** |
-| **Percepción** | 2x Sensores de distancia Láser ToF VL53L0X | **Disponible** |
-| **Driver** | Módulo TB6612FNG (Doble puente H MOSFET 1.2A cont.) | **Disponible** |
-| **Mecánica / Actuación** | Kit Chasis 2WD (Base acrílica + 2 ruedas 65 mm + rueda loca + 2 motores TT 1:48) | Por adquirir |
-| **Potencia** | Celdas Li-Ion 18650 recargables (Pack 2S = 7.4V nominal) | Por adquirir |
-| **Potencia** | Portapilas 2S para 18650 con terminales | Por adquirir |
-| **Regulación** | Módulo Buck Step-Down DC-DC Mini MP1584EN o LM2596 | Por adquirir |
-| **Misceláneos** | Cables dupont, switch ON/OFF, espaciadores M3 | Por adquirir / Taller |
+| **Cómputo** | `ESP32-S3-DevKitC-1` (44 pines, Dual Core 240 MHz, 3.3 V) | **En uso** |
+| **Sensórica Inercial** | Módulo `MPU6050` GY-521 (6-DOF, bus `I2C0`) | **En uso** |
+| **Percepción Óptica** | `2x VL53L0X` Láser ToF 940 nm (`0x30` y `0x29` vía `XSHUT`) | **En uso** |
+| **Displays** | `2x OLED SSD1306` 0.96" 128×64 I2C (bus `I2C1` / selector `JP1-JP2`) | **En uso** |
+| **Audio** | Módulo micrófono MEMS digital `INMP441` (bus I2S) | **En uso** |
+| **Driver de Potencia** | Módulo `TB6612FNG` (Doble puente H MOSFET 1.2 A cont.) | **En uso** |
+| **PCB Portadora** | Tarjeta modular **AJV (`9.0 × 15.0 cm`)** diseñada en KiCad (`2 capas FR4`) | **Diseño KiCad** |
+| **Mecánica / Actuación** | Chasis **MDF (`14.9 × 10.0 / 15.0 cm`, 3 mm)** + 2 ruedas $\varnothing 66\text{ mm}$ + caster frontal + 2 motores TT 1:48 | **En uso** |
+| **Potencia y Regulación** | Pack `2S 18650` (7.4 V nominal) + Portapilas + Buck `MP1584EN` 5.0 V + Fusible 2 A + Switch ON/OFF | **En uso** |
 
-### Justificación Técnica de los Componentes Principales
-- **ESP32 / ESP32-S3 (Microcontrolador Unificado):** Microcontrolador dual-core Tensilica Xtensa 32-bit a $240\text{ MHz}$ con $520\text{ KB}$ de SRAM. Trabaja a nivel lógico de $3.3\text{ V}$ nativo, lo que coincide exactamente con los sensores MPU6050 y VL53L0X sin necesidad de adaptadores de nivel (*level shifters*). El periférico LEDC provee PWM por hardware a $20\text{ kHz}$ eliminando zumbidos audibles en los motores.
-- **Driver TB6612FNG:** Reemplaza al obsoleto L298N. Al estar basado en MOSFETs de baja resistencia $R_{DS(on)}$, no genera caídas de voltaje de $2\text{ V}$ típicas de los transistores bipolares, no requiere disipadores de calor y soporta hasta $1.2\text{ A}$ continuos por canal ($3.2\text{ A}$ pico), más que suficiente para los motores TT.
-- **Sensores Láser ToF VL53L0X:** A diferencia de los sensores ultrasónicos HC-SR04 (que sufren rebotes acústicos, ecos fantasmas y un cono de apertura muy ancho), la tecnología Time-of-Flight emite pulsos de luz infrarroja de $940\text{ nm}$, midiendo la distancia con precisión milimétrica independiente del color o textura del obstáculo.
-- **Sensor Inercial MPU6050:** Aporta la lectura de velocidad angular ($\omega_z$) a $100\text{ Hz}$. Tras un proceso de calibración en reposo durante los primeros 2 segundos de encendido, permite compensar la deriva (*drift*) y estabilizar el avance rectilíneo.
-- **Kit Chasis 2WD con Motores TT:** Provee el soporte estructural acrílico, las ruedas motrices de goma ($65\text{ mm}$), la rueda loca de apoyo y los dos motores reductores TT con relación $1:48$ que deben adquirirse para completar la motricidad del robot.
+### Justificación Técnica
+- **ESP32-S3-DevKitC-1:** Aporta dos controladores I2C por hardware (`I2C0` para sensores de control a 50 Hz e `I2C1` aislado para las dos OLED), periférico I2S nativo para el `INMP441`, PWM LEDC a $20\text{ kHz}$ sin zumbido audible e instrucciones vectoriales preparadas para futuras tareas de voz/TinyML.
+- **PCB Portadora Modular AJV (`9 × 15 cm`):** Elimina cableados sueltos propensos a falsos contactos, integra masa en estrella (`B.Cu`), keepout de antena RF de $15\text{ mm}$, desacoplo capacitivo ($470\text{ }\mu\text{F}$ + $100\text{ nF}$), fusible de $2\text{ A}$ y divisor `VBAT` para monitoreo en OLED.
+- **Chasis MDF `14.9 × 10 / 15 cm`:** Con cabeza trasera en T de $15\text{ cm}$ que protege las ruedas y cintura frontal de $10\text{ cm}$ dentro de la cual calza exactamente la PCB AJV de $9\text{ cm}$ de ancho sobre separadores M3 de $28\text{ mm}$.

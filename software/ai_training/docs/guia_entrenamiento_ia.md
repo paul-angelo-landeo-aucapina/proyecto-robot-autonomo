@@ -14,7 +14,7 @@ El robot cuenta con dos mecanismos de toma de decisiones:
 
 ## 2. Modalidad A: Entrenamiento DQN con PyTorch y CUDA (Punto a Punto)
 
-Utiliza la red neuronal Deep Q-Network definida en [`train_point_to_point_rl.py`](file:///home/paul/Documents/workfiles/proyecto-robot-autonomo/software/ai_training/train_point_to_point_rl.py). Corre acelerada por GPU sobre el entorno virtual local.
+Utiliza la red neuronal Deep Q-Network definida en [`train_point_to_point_rl.py`](../training/train_point_to_point_rl.py). Corre acelerada por GPU sobre el entorno virtual local.
 
 ### Comandos de Ejecución
 
@@ -84,4 +84,4 @@ Utiliza el simulador de física ODE para interactuar con sensores reales simulad
 Una vez completado el entrenamiento:
 1. El script genera las ganancias óptimas y la tabla de pesos en [`politica_entrenada_robot.json`](../policies/politica_entrenada_robot.json).
 2. Se compila directamente en la cabecera C++ [`politica_optima_esp32.h`](../policies/politica_optima_esp32.h).
-3. Este header es consumido por el firmware de producción en [`firmware/`](file:///home/paul/Documents/workfiles/proyecto-robot-autonomo/firmware/) para ejecutarse en tiempo real sin latencia en el ESP32.
+3. Este header es consumido por el firmware de producción en [`firmware/`](../../firmware/) para ejecutarse en tiempo real sin latencia en el ESP32-S3.

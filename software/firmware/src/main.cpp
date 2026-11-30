@@ -2,11 +2,14 @@
 #include "robot_config.h"
 #include "tb6612_driver.h"
 #include "sensor_manager.h"
+#include "audio_manager.h"
+#include "display_manager.h"
 #include "navigation_controller.h"
 
-// Hardware and logic instances
 TB6612Driver motors;
 SensorManager sensors;
+AudioManager audio;
+DisplayManager displays;
 NavigationController nav(sensors, motors);
 
 uint32_t lastLoopTime = 0;
@@ -14,6 +17,7 @@ uint32_t lastTelemetryTime = 0;
 
 void printTelemetry() {
     const SensorReadings& r = sensors.getReadings();
+    const AudioStatus& a = audio.getStatus();
     const char* stateStr = "UNKNOWN";
     switch (nav.getState()) {
         case NAV_STOP:       stateStr = "STOP"; break;
@@ -23,8 +27,10 @@ void printTelemetry() {
         case NAV_EMERGENCY:  stateStr = "EMERGENCY"; break;
     }
 
-    Serial.printf("[TELEM] State: %-10s | Heading: %6.1f deg | YawRate: %5.1f dps | ToF-L: %4d mm | ToF-R: %4d mm\n",
-                  stateStr, r.headingDeg, r.yawRateDps, r.distLeftMm, r.distRightMm);
+    Serial.printf(
+        "[TELEM] State: %-10s | Hdg: %6.1f deg | Yaw: %5.1f dps | ToF-L: %4u mm | ToF-R: %4u mm | VBat: %.2fV (%u%%) | Mic: %3u%%\n",
+        stateStr, r.headingDeg, r.yawRateDps, r.distLeftMm, r.distRightMm, r.vbatVolts, r.vbatPercent, a.levelPercent
+    );
 }
 
 void handleSerialCommands() {
@@ -76,25 +82,26 @@ void setup() {
     Serial.begin(115200);
     delay(1000);
 
-    Serial.println("\n==============================================");
-    Serial.println("   2WD MINI AUTONOMOUS ROBOT - FIRMWARE v2.0  ");
-    Serial.println("   ESP32 Unified Architecture (< S/. 100)     ");
-    Serial.println("==============================================\n");
+    Serial.println("\n====================================================");
+    Serial.println("   2WD MINI AUTONOMOUS ROBOT - FIRMWARE v3.0        ");
+    Serial.println("   ESP32-S3-DevKitC + AJV 9x15cm PCB + Dual OLED    ");
+    Serial.println("====================================================\n");
 
-    // 1. Initialize Motors (safe standby)
     Serial.println("[BOOT] Initializing TB6612FNG Motor Driver...");
     motors.begin();
 
-    // 2. Initialize Sensors (I2C, ToF XSHUT, MPU6050)
-    Serial.println("[BOOT] Initializing I2C & Sensors...");
+    Serial.println("[BOOT] Initializing I2C0 & Sensors (MPU6050 + 2x VL53L0X)...");
     if (!sensors.begin()) {
-        Serial.println("[FATAL] Sensor bus error. Check 3.3V power and I2C wiring.");
+        Serial.println("[FATAL] I2C0 sensor error. Check 3.3V power and wiring.");
     }
 
-    // 3. Calibrate Gyro Offset
-    sensors.calibrateGyro(200);
+    Serial.println("[BOOT] Initializing INMP441 I2S Microphone...");
+    audio.begin();
 
-    // 4. Initialize Navigation Controller
+    Serial.println("[BOOT] Initializing Dual SSD1306 OLED Displays...");
+    displays.begin(Wire);
+
+    sensors.calibrateGyro(200);
     nav.begin();
 
     Serial.println("\n[SYSTEM READY] Type 's' + Enter in Serial Monitor to begin.");
@@ -105,24 +112,25 @@ void loop() {
     uint32_t now = millis();
     uint32_t dtMs = now - lastLoopTime;
 
-    // Deterministic 50 Hz control loop (every 20 ms)
+    // 1. Non-blocking I2S audio sampling
+    audio.update();
+
+    // 2. Deterministic 50 Hz control loop (every 20 ms)
     if (dtMs >= Config::CONTROL_LOOP_MS) {
         lastLoopTime = now;
         float dtSec = (float)dtMs / 1000.0f;
 
-        // 1. Read sensors and integrate heading
         sensors.update(dtSec);
-
-        // 2. Run navigation state machine
         nav.update(dtSec);
 
-        // 3. Periodic Telemetry (every 250 ms)
-        if (now - lastTelemetryTime >= 250) {
+        if (now - lastTelemetryTime >= Config::TELEMETRY_MS) {
             lastTelemetryTime = now;
             printTelemetry();
         }
     }
 
-    // Handle user inputs via Serial
+    // 3. Throttled 8 Hz dual OLED refresh (isolated on I2C1)
+    displays.update(nav.getState(), sensors.getReadings(), audio.getStatus());
+
     handleSerialCommands();
 }
