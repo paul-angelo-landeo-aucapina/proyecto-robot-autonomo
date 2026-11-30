@@ -1,0 +1,16 @@
+path: /home/paul/Documents/workfiles/proyecto-robot-autonomo/dataset_indoor
+train: images/train
+val: images/val
+nc: 11
+names:
+  0: person
+  1: backpack
+  2: suitcase
+  3: bottle
+  4: chair
+  5: couch
+  6: potted_plant
+  7: bed
+  8: dining_table
+  9: tv
+  10: laptop
