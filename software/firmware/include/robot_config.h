@@ -55,7 +55,8 @@ constexpr int PIN_XSHUT_LEFT   = 32;
 constexpr int PIN_XSHUT_RIGHT  = 33;
 constexpr int PIN_IMU_INT      = 35;      // Input-only GPIO35
 
-// INMP441 I2S Digital MEMS Microphone (SD on input-only GPIO39 keeps GPIO12 untouched)
+// INMP441 I2S Digital MEMS Microphone (disabled on AJV-PiZero; kept optional for standalone)
+constexpr bool ENABLE_MIC_AUDIO = false;
 constexpr int PIN_I2S_WS       = 2;
 constexpr int PIN_I2S_SCK      = 15;
 constexpr int PIN_I2S_SD       = 39;
@@ -105,6 +106,7 @@ constexpr int PIN_XSHUT_RIGHT  = 11;
 constexpr int PIN_IMU_INT      = 14;
 
 // INMP441 I2S Digital MEMS Microphone
+constexpr bool ENABLE_MIC_AUDIO = true;
 constexpr int PIN_I2S_WS       = 4;
 constexpr int PIN_I2S_SCK      = 5;
 constexpr int PIN_I2S_SD       = 6;

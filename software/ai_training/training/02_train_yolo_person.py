@@ -23,16 +23,17 @@ from ultralytics import YOLO
 import torch
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Entrenador YOLO Optimizado para Robot Movil")
+    parser = argparse.ArgumentParser(description="Entrenador YOLO Multi-Clase (Personas + Obstaculos) para RPi Zero 2 W")
     parser.add_argument("--data", type=str, default="./dataset_personas/data.yaml", help="Ruta al archivo data.yaml")
-    parser.add_argument("--model", type=str, default="yolov8n.pt", help="Modelo base preentrenado (yolov8n.pt o yolo11n.pt)")
-    parser.add_argument("--epochs", type=int, default=30, help="Numero de epocas de entrenamiento")
+    parser.add_argument("--model", type=str, default="yolo11n.pt", help="Modelo base preentrenado (yolo11n.pt o yolov8n.pt)")
+    parser.add_argument("--epochs", type=int, default=40, help="Numero de epocas de entrenamiento")
     parser.add_argument("--batch", type=int, default=16, help="Tamaño de lote (batch size)")
-    parser.add_argument("--imgsz", type=int, default=416, help="Resolucion de imagen optimizada para tiempo real (416 o 320)")
+    parser.add_argument("--imgsz", type=int, default=256, help="Resolucion optimizada para RPi Zero 2 W (256 o 320)")
     parser.add_argument("--device", type=str, default="", help="Dispositivo ('0' para GPU NVIDIA, 'cpu' para CPU Linux)")
     parser.add_argument("--project", type=str, default="./entrenamiento_yolo_robot", help="Directorio de salida")
-    parser.add_argument("--name", type=str, default="detector_personas_robot", help="Nombre del experimento")
+    parser.add_argument("--name", type=str, default="detector_robot_indoor", help="Nombre del experimento")
     parser.add_argument("--freeze", type=int, default=10, help="Numero de capas backbone a congelar (acelera y evita overfitting)")
+    parser.add_argument("--classes", type=int, nargs="*", default=None, help="Lista opcional de IDs de clase a entrenar (ej. 0 56 57 60)")
     return parser.parse_args()
 
 def check_environment():
@@ -73,7 +74,7 @@ def main():
     # =========================================================================
     # HIPERPARAMETROS OPTIMIZADOS PARA ROBOTICA MOVIL DIFERENCIAL
     # =========================================================================
-    results = model.train(
+    train_kwargs = dict(
         data=str(data_path.resolve()),
         epochs=args.epochs,
         batch=args.batch,
@@ -88,19 +89,23 @@ def main():
         lrf=0.01,               # Factor de reduccion final
         warmup_epochs=2.0,      # Calentamiento suave
         patience=10,            # Early stopping si se estanca 10 epocas
-        # Aumentos especificos para vision de robot a ras de suelo
+        # Aumentos especificos para vision de robot a ras de suelo (-10 deg)
         hsv_h=0.015,            # Variacion de tono
         hsv_s=0.4,              # Variacion de saturacion (sombras)
         hsv_v=0.4,              # Variacion de brillo (luces interiores)
         degrees=8.0,            # Inclinacion al subir/bajar rampa
         translate=0.1,          # Desplazamiento
-        scale=0.3,              # Acercamiento / alejamiento de persona
-        fliplr=0.5,             # Espejo horizontal (simetria de personas)
+        scale=0.3,              # Acercamiento / alejamiento de persona u obstaculo
+        fliplr=0.5,             # Espejo horizontal
         mosaic=1.0,             # Composicion 4-en-1 contra oclusiones parciales
         plots=True,             # Generar curvas de perdida y confusion matrix
         save=True,
-        verbose=True
+        verbose=True,
     )
+    if args.classes is not None:
+        train_kwargs["classes"] = args.classes
+
+    results = model.train(**train_kwargs)
 
     print("\n" + "="*70)
     print(" ENTRENAMIENTO FINALIZADO EXITOSAMENTE")

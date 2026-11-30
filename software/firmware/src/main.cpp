@@ -20,14 +20,35 @@ HardwareSerial PiSerial(2);
 
 uint32_t lastLoopTime = 0;
 uint32_t lastTelemetryTime = 0;
+uint32_t lastPiTelemetryTime = 0;
 
 // Raspberry Pi Zero 2 W Vision Command State (CMD:<lin_pwm>,<steer_pwm>,<pan_deg>\n)
 uint32_t lastPiPacketMs = 0;
 int piLinearPwm = 0;
 int piSteerPwm = 0;
+int16_t appliedLeftPwm = 0;
+int16_t appliedRightPwm = 0;
 bool piTargetActive = false;
 char piRxBuf[64];
 uint8_t piRxIdx = 0;
+
+void sendPiTelemetry() {
+#if defined(TARGET_ESP32_DOIT_PIZERO)
+    const SensorReadings& r = sensors.getReadings();
+    const AudioStatus& a = audio.getStatus();
+    PiSerial.printf(
+        "TEL:%u,%u,%.1f,%.2f,%u,%d,%d,%d\n",
+        r.distFrontMm(),
+        r.distRearMm(),
+        r.headingDeg,
+        r.vbatVolts,
+        a.levelPercent,
+        (int)nav.getState(),
+        (int)appliedLeftPwm,
+        (int)appliedRightPwm
+    );
+#endif
+}
 
 void printTelemetry() {
     const SensorReadings& r = sensors.getReadings();
@@ -53,21 +74,38 @@ void printTelemetry() {
         a.levelPercent,
         piTargetActive ? "TRACK" : "IDLE"
     );
-
-#if defined(TARGET_ESP32_DOIT_PIZERO)
-    PiSerial.printf(
-        "TEL:%u,%u,%.1f,%.2f,%u\n",
-        r.distFrontMm(),
-        r.distRearMm(),
-        r.headingDeg,
-        r.vbatVolts,
-        a.levelPercent
-    );
-#endif
 }
 
 void parsePiVisionLine(const char* line) {
-    // Format: CMD:<linear_pwm>,<steer_pwm>,<pan_deg>
+    if (strcmp(line, "CMD:START") == 0) {
+        nav.start();
+        return;
+    }
+    if (strcmp(line, "CMD:STOP") == 0) {
+        piTargetActive = false;
+        piLinearPwm = 0;
+        piSteerPwm = 0;
+        appliedLeftPwm = 0;
+        appliedRightPwm = 0;
+        nav.stop();
+        return;
+    }
+    if (strcmp(line, "CMD:ESTOP") == 0) {
+        piTargetActive = false;
+        piLinearPwm = 0;
+        piSteerPwm = 0;
+        appliedLeftPwm = 0;
+        appliedRightPwm = 0;
+        nav.stop();
+        motors.brake();
+        return;
+    }
+    if (strcmp(line, "CMD:RESET_HDG") == 0) {
+        sensors.resetHeading();
+        return;
+    }
+
+    // Format: CMD:<linear_pwm>,<steer_pwm>[,<pan_deg>]
     if (strncmp(line, "CMD:", 4) != 0) {
         return;
     }
@@ -174,8 +212,12 @@ void setup() {
         Serial.println("[FATAL] I2C0 sensor error. Check 3.3V power and wiring.");
     }
 
-    Serial.println("[BOOT] Initializing INMP441 I2S Microphone...");
-    audio.begin();
+    if (Config::ENABLE_MIC_AUDIO) {
+        Serial.println("[BOOT] Initializing INMP441 I2S Microphone...");
+        audio.begin();
+    } else {
+        Serial.println("[BOOT] Audio microphone disabled by config (AJV-PiZero).");
+    }
 
     Serial.println("[BOOT] Initializing SSD1306 OLED Display Subsystem...");
     displays.begin(Wire);
@@ -202,8 +244,10 @@ void loop() {
     uint32_t now = millis();
     uint32_t dtMs = now - lastLoopTime;
 
-    // 1. Non-blocking I2S audio sampling & Pi Zero 2 W UART polling
-    audio.update();
+    // 1. Optional I2S audio sampling & Pi Zero 2 W UART polling
+    if (Config::ENABLE_MIC_AUDIO) {
+        audio.update();
+    }
     pollPiVisionBridge();
 
     // 2. Deterministic 50 Hz control loop (every 20 ms)
@@ -228,9 +272,18 @@ void loop() {
         if (piTargetActive && !blockedInVisionDir && nav.getState() == NAV_FORWARD) {
             int16_t leftPwm  = (int16_t)constrain(piLinearPwm - piSteerPwm, -255, 255);
             int16_t rightPwm = (int16_t)constrain(piLinearPwm + piSteerPwm, -255, 255);
+            appliedLeftPwm = leftPwm;
+            appliedRightPwm = rightPwm;
             motors.setMotors(leftPwm, rightPwm);
         } else {
+            appliedLeftPwm = 0;
+            appliedRightPwm = 0;
             nav.update(dtSec);
+        }
+
+        if (now - lastPiTelemetryTime >= 100) {
+            lastPiTelemetryTime = now;
+            sendPiTelemetry();
         }
 
         if (now - lastTelemetryTime >= Config::TELEMETRY_MS) {
