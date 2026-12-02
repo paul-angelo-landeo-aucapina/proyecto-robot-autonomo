@@ -1,0 +1,11 @@
+# Configuración de Dataset para Robot Autónomo en Salón (Raspberry Pi)
+path: ./dataset_salon
+train: images/train
+val: images/val
+test: images/test
+
+# Clases a detectar desde perspectiva baja (ras de suelo)
+names:
+  0: zapato
+  1: persona_suelo
+  2: silla_pata

@@ -1,0 +1,13 @@
+# Dependencias de Vision por Computador y Deep Learning para Linux (Ubuntu / Debian / Raspberry Pi)
+ultralytics>=8.3.0
+torch>=2.0.0
+torchvision>=0.15.0
+opencv-python>=4.8.0
+pyserial>=3.5
+numpy>=1.23.5
+pyyaml>=6.0
+onnx>=1.14.0
+onnxruntime>=1.15.0
+ncnn>=1.0.20240820
+pnnx>=20240820
+matplotlib>=3.7.0

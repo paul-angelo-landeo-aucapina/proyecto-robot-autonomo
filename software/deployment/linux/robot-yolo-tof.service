@@ -1,0 +1,14 @@
+[Unit]
+Description=Robot Autonomo - Nodo Linux Camara YOLO + Seguridad ToF
+After=multi-user.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/PROYECTO_ROBOTICA/YOLO
+ExecStart=/home/pi/PROYECTO_ROBOTICA/.venv_linux/bin/python -B /home/pi/PROYECTO_ROBOTICA/YOLO/rpi_zero2w_vision_node.py --model yolo11n_ncnn_model --imgsz 256 --port /dev/serial0
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
