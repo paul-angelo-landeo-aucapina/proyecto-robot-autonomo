@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-02T22:26:16.991015+00:00",
+  "source_csv": "D:\\proyecto-robot-autonomo\\proyecto-robot-autonomo\\work\\tof_synthetic.csv",
+  "samples": 6000,
+  "train_samples": 4800,
+  "val_samples": 1200,
+  "sensors": [
+    "izquierda",
+    "centro",
+    "derecha"
+  ],
+  "caution_cm": {
+    "izquierda": 45.5,
+    "centro": 51.4,
+    "derecha": 46.5
+  },
+  "critical_cm": {
+    "izquierda": 25.0,
+    "centro": 28.3,
+    "derecha": 25.6
+  },
+  "raw_thresholds_cm": {
+    "izquierda": 43.5,
+    "centro": 49.4,
+    "derecha": 44.5
+  },
+  "temporal_filter": {
+    "window": 5,
+    "min_consecutive": 3,
+    "expire_seconds": 0.6
+  },
+  "metrics": {
+    "izquierda": {
+      "balanced_accuracy": 0.9794,
+      "precision": 1.0,
+      "recall": 0.9588,
+      "f1": 0.979,
+      "positive_samples": 170,
+      "negative_samples": 611
+    },
+    "centro": {
+      "balanced_accuracy": 0.996,
+      "precision": 1.0,
+      "recall": 0.992,
+      "f1": 0.996,
+      "positive_samples": 249,
+      "negative_samples": 611
+    },
+    "derecha": {
+      "balanced_accuracy": 0.9882,
+      "precision": 1.0,
+      "recall": 0.9765,
+      "f1": 0.9881,
+      "positive_samples": 170,
+      "negative_samples": 611
+    }
+  },
+  "metrics_train": {
+    "izquierda": {
+      "balanced_accuracy": 0.9825,
+      "precision": 1.0,
+      "recall": 0.9651,
+      "f1": 0.9822,
+      "positive_samples": 687,
+      "negative_samples": 2495
+    },
+    "centro": {
+      "balanced_accuracy": 0.9879,
+      "precision": 1.0,
+      "recall": 0.9758,
+      "f1": 0.9878,
+      "positive_samples": 952,
+      "negative_samples": 2495
+    },
+    "derecha": {
+      "balanced_accuracy": 0.9805,
+      "precision": 1.0,
+      "recall": 0.961,
+      "f1": 0.9801,
+      "positive_samples": 666,
+      "negative_samples": 2495
+    }
+  },
+  "notes": "Umbrales supervisados sobre VL53L0X. Recalibrar con el robot real y luz solar/IR del entorno."
+}

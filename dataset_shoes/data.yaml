@@ -1,0 +1,7 @@
+# Zapatos (Fashionpedia, CC BY 4.0) - generado por build_shoe_dataset.py
+path: .
+train: images/train
+val: images/val
+nc: 1
+names:
+  0: shoe

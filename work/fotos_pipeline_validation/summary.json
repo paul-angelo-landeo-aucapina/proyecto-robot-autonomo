@@ -1,0 +1,96 @@
+{
+  "model": "software\\ai_training\\models\\robot_shoes_best.pt",
+  "conf": 0.25,
+  "shoe_images_detected": "2/5",
+  "classroom_images_with_chairs": "6/6",
+  "rows": [
+    {
+      "image": "silla café.jpeg",
+      "type": "classroom",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 4,
+      "chair_conf_max": 0.778
+    },
+    {
+      "image": "silla curcuma.png",
+      "type": "classroom",
+      "shoes": 1,
+      "shoe_conf_max": 0.702,
+      "chairs": 1,
+      "chair_conf_max": 0.751
+    },
+    {
+      "image": "silla naranja.jpeg",
+      "type": "classroom",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 6,
+      "chair_conf_max": 0.736
+    },
+    {
+      "image": "silla negra.jpeg",
+      "type": "classroom",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 1,
+      "chair_conf_max": 0.627
+    },
+    {
+      "image": "silla ploma.jpeg",
+      "type": "classroom",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 4,
+      "chair_conf_max": 0.698
+    },
+    {
+      "image": "silla.jpeg",
+      "type": "classroom",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 3,
+      "chair_conf_max": 0.798
+    },
+    {
+      "image": "zapatilla blanca.png",
+      "type": "shoe",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 0,
+      "chair_conf_max": 0.0
+    },
+    {
+      "image": "zapatilla celeste.png",
+      "type": "shoe",
+      "shoes": 1,
+      "shoe_conf_max": 0.423,
+      "chairs": 0,
+      "chair_conf_max": 0.0
+    },
+    {
+      "image": "zapatilla negra.png",
+      "type": "shoe",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 0,
+      "chair_conf_max": 0.0
+    },
+    {
+      "image": "zapatilla plomo.png",
+      "type": "shoe",
+      "shoes": 0,
+      "shoe_conf_max": 0.0,
+      "chairs": 0,
+      "chair_conf_max": 0.0
+    },
+    {
+      "image": "zapatilla roja.jpg.png",
+      "type": "shoe",
+      "shoes": 1,
+      "shoe_conf_max": 0.316,
+      "chairs": 0,
+      "chair_conf_max": 0.0
+    }
+  ]
+}

@@ -108,3 +108,24 @@ python -c "import torch; print('CUDA disponible:', torch.cuda.is_available())"
 4. **Capa de Seguridad Crítica**: Frenado activo y giro pivote a $<180\text{ mm}$; parada de emergencia y retroceso de $250\text{ ms}$ a $<80\text{ mm}$.
 
 > 📘 Para ecuaciones cinemáticas y flujo detallado, consulta el **[Manual de Instalación y Arquitectura Interna](ai_training/docs/guia_instalacion_y_arquitectura.md)**.
+
+---
+
+## 7. Percepción YOLO + ToF (actualización 2 dic 2026)
+
+Se ejecutó el entrenamiento del detector de zapatos y la calibración de obstáculos ToF en Windows:
+
+| Componente | Archivo | Estado |
+| :--- | :--- | :--- |
+| Dataset zapatos | `dataset_shoes/` | 578 imágenes Fashionpedia + 9 fotos reales (`FOTOS/`) |
+| Entrenamiento | `ai_training/training/train_indoor_yolo.py` | Ejecutado en CPU; modelo estable en `ai_training/models/robot_shoes_best.pt` y NCNN en `ai_training/models/robot_shoes_ncnn_model/` |
+| Fotos del usuario | `ai_training/training/integrate_fotos.py` | 9 fotos de zapatos etiquetadas + 9 negativos de aula |
+| Validación sillas | `ai_training/training/validate_fotos_pipeline.py` | 6/6 imágenes de aula con sillas (19 detecciones) |
+| Calibración ToF | `ai_training/tof/tof_calibration.py` | Umbrales y filtro temporal en `tof_model.json` |
+| Demo integrada | `ai_training/training/robot_camera_tof_demo.py` | Cámara + zapatos + sillas + ToF |
+
+```powershell
+.\.venv\Scripts\python.exe software\ai_training\training\robot_camera_tof_demo.py --source 0 --chairs
+```
+
+Detalle completo en [`ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md). Los runs y pesos están excluidos de Git por tamaño; se regeneran con los comandos documentados.

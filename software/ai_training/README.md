@@ -32,11 +32,22 @@ software/ai_training/
 │   ├── rpi_zero2w_vision_node.py      <- Nodo de visión CSI-2 + NCNN + servo SG90 para Raspberry Pi Zero 2 W
 │   ├── 03_optimize_export.py          <- Exportador de modelos YOLO a NCNN / ONNX FP16
 │   ├── 04_yolo_camera_robot_tracker.py<- Rastreador visual PD con cámara y watchdog serial
+│   ├── build_shoe_dataset.py          <- Descarga Fashionpedia y crea dataset YOLO de zapatos
+│   ├── integrate_fotos.py             <- Integra FOTOS/ (zapatos + negativos de aula) con deduplicación
+│   ├── train_indoor_yolo.py           <- Validación + entrenamiento YOLO
+│   ├── validate_chair_fotos.py        <- Valida sillas COCO en las fotos del aula
+│   ├── validate_fotos_pipeline.py     <- Reporte zapatos/sillas sobre FOTOS/
+│   ├── robot_camera_tof_demo.py       <- Demo cámara + YOLO + ToF con acciones seguras
 │   ├── train_point_to_point_rl.py     <- DQN PyTorch acelerado por GPU (NVIDIA CUDA)
 │   ├── train_evasion_rl.py            <- Evasión reactiva ToF mediante nodos ROS 2
 │   ├── entrenamiento_gazebo_online.py <- Sintonización de ganancias online en Gazebo
 │   ├── entrenar_robot_cmd.py          <- Optimización paramétrica rápida por consola
 │   └── controlador_navegacion_y_entrenamiento.py
+│
+├── tof/                    <- Calibración y modelo de obstáculos ToF (VL53L0X)
+│   ├── tof_calibration.py             <- Simulación, captura serie, entrenamiento y replay
+│   ├── tof_model.json                 <- Umbrales caution/critical + filtro temporal
+│   └── README.md
 │
 ├── tools/                  <- Herramientas visuales y control interactivo
 │   ├── simulador_visual_windows.py    <- Simulador gráfico 2D/3D autónomo (Tkinter)
@@ -89,6 +100,17 @@ cd software\ai_training
 | **Simulador Ligero (Sin Docker)**| `python tools/simulador_visual_windows.py` | `python tools\simulador_visual_windows.py` |
 
 ---
+
+## 🤖 Detección de zapatos y obstáculos (YOLO + ToF)
+
+Pipeline ya ejecutado en Windows:
+
+- Dataset y entrenamiento: `training/build_shoe_dataset.py`, `training/train_indoor_yolo.py`.
+- Calibración ToF: `tof/tof_calibration.py` (muestras reales por serie o simuladas).
+- Demo integrada: `training/robot_camera_tof_demo.py`.
+- Modelo estable: `models/robot_shoes_best.pt`; NCNN: `models/robot_shoes_ncnn_model/`.
+
+Comandos y resultados completos en [GUIA_ENTRENAMIENTO_YOLO.md](docs/GUIA_ENTRENAMIENTO_YOLO.md) y [REPORTE_ENTRENAMIENTO_2026-12-02.md](docs/REPORTE_ENTRENAMIENTO_2026-12-02.md).
 
 ## 📖 Documentación Relacionada
 

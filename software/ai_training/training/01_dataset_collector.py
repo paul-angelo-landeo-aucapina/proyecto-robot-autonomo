@@ -18,12 +18,15 @@ Funcion:
 """
 
 import os
+import sys
 import cv2
 import time
 import yaml
 import argparse
 from pathlib import Path
 from ultralytics import YOLO
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 INDOOR_COCO_CLASSES = {
     0: "person",
@@ -42,8 +45,8 @@ INDOOR_COCO_CLASSES = {
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Recolector y Auto-Etiquetador YOLO para Robot Carrito")
-    parser.add_argument("--source", type=str, default="0", help="Indice de camara (0 para /dev/video0), URL RTSP/HTTP o archivo de video")
-    parser.add_argument("--output-dir", type=str, default="./dataset_indoor", help="Directorio destino del dataset")
+    parser.add_argument("--source", type=str, default="0", help="Índice de cámara (0 laptop, 1 USB), URL RTSP/HTTP del robot o video")
+    parser.add_argument("--output-dir", type=str, default=str(REPO_ROOT / "dataset_indoor"), help="Directorio destino del dataset")
     parser.add_argument("--preset", type=str, default="indoor", choices=["indoor", "person"],
                         help="Conjunto de clases: 'indoor' (11 clases con sillas/mesas/personas) o 'person'")
     parser.add_argument("--classes", type=int, nargs="*", default=None, help="Lista opcional de IDs COCO para auto-etiquetar")
@@ -80,7 +83,7 @@ def setup_dataset_structure(base_dir: Path, coco_to_name: dict):
     names_map = {idx: coco_to_name[cid] for idx, cid in enumerate(ordered_coco_ids)}
 
     data_yaml_content = {
-        'path': str(base_dir.resolve()),
+        'path': '.',
         'train': 'images/train',
         'val': 'images/val',
         'nc': len(ordered_coco_ids),
@@ -95,7 +98,7 @@ def setup_dataset_structure(base_dir: Path, coco_to_name: dict):
 
 def main():
     args = parse_args()
-    base_dir = Path(args.output_dir)
+    base_dir = Path(args.output_dir).expanduser().resolve()
     target_classes = resolve_target_classes(args.preset, args.classes)
     dirs, coco_to_local = setup_dataset_structure(base_dir, target_classes)
     train_img_dir, val_img_dir, train_lbl_dir, val_lbl_dir = dirs
@@ -104,11 +107,20 @@ def main():
     auto_model = None
     if args.auto_label:
         print(f"[AUTO-LABEL] Cargando pesos preentrenados {args.weights} para auto-etiquetado...")
-        auto_model = YOLO(args.weights)
+        weights = Path(args.weights).expanduser()
+        if not weights.is_absolute():
+            candidate = Path.cwd() / weights
+            weights = candidate if candidate.is_file() else REPO_ROOT / weights
+        if not weights.is_file():
+            raise FileNotFoundError(f"No se encontró el modelo para auto-etiquetar: {weights}")
+        auto_model = YOLO(str(weights))
 
     # Iniciar captura de video
     source = int(args.source) if args.source.isdigit() else args.source
-    cap = cv2.VideoCapture(source)
+    if isinstance(source, int) and sys.platform == "win32":
+        cap = cv2.VideoCapture(source, cv2.CAP_DSHOW)
+    else:
+        cap = cv2.VideoCapture(source)
     if not cap.isOpened():
         print(f"[ERROR] No se pudo abrir la camara/fuente: {args.source}")
         print("  Verifica los permisos en Linux: sudo chmod 666 /dev/video0 o tu conexion.")

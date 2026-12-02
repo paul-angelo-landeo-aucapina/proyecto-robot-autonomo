@@ -155,7 +155,9 @@ proyecto-robot-autonomo/
 │   │   ├── platformio.ini (env:esp32-s3-devkitc-1)
 │   │   ├── include/ (robot_config.h, tb6612_driver.h, sensor_manager.h, display_manager.h, audio_manager.h, navigation_controller.h)
 │   │   └── src/ (main.cpp, tb6612_driver.cpp, sensor_manager.cpp, display_manager.cpp, audio_manager.cpp, navigation_controller.cpp)
-│   └── ai_training/ (worlds/, models/robot_diferencial.urdf.xacro, launch/, training/, tools/, policies/, docs/)
+│   └── ai_training/ (worlds/, models/robot_diferencial.urdf.xacro, launch/, training/, tof/, tools/, policies/, docs/)
+├── dataset_shoes/ (dataset YOLO de zapatos: images/, labels/, data.yaml, README.md)
+├── FOTOS/ (fotos reales del usuario: zapatos y aula)
 └── app/README.md
 ```
 
@@ -183,3 +185,23 @@ pio device monitor -b 115200
 ```
 
 Comandos seriales a `115200 baudios`: `s` (iniciar navegación), `x` (frenar), `c` (recalibrar giróscopo), `r` (reiniciar rumbo a $0^\circ$), `h` (ayuda).
+
+---
+
+## 7. Detección de zapatos y obstáculos (YOLO + ToF) — 2 dic 2026
+
+Se añadió y ejecutó un pipeline completo de visión y calibración para el robot:
+
+- **Cámara + YOLO:** `dataset_shoes/` (578 imágenes: Fashionpedia + fotos reales de `FOTOS/`) y `software/ai_training/training/train_indoor_yolo.py`. Modelo estable: `software/ai_training/models/robot_shoes_best.pt`; NCNN para Raspberry Pi: `software/ai_training/models/robot_shoes_ncnn_model/`.
+- **Fotos del usuario:** `FOTOS/` se integró con `integrate_fotos.py` (9 fotos de zapatos con cajas revisadas + 9 fotos de aula como negativos duros). Las fotos de sillas también se usaron para validar el detector COCO de sillas (`validate_fotos_pipeline.py`: 6/6 imágenes de aula con sillas, 19 detecciones).
+- **ToF:** `software/ai_training/tof/tof_calibration.py` calibra umbrales `caution_cm`/`critical_cm` y filtro temporal a partir de muestras etiquetadas; `tof_model.json` es el modelo activo.
+- **Demo integrada:** `software/ai_training/training/robot_camera_tof_demo.py` fusiona zapatos, sillas (opcional con `--chairs`) y ToF, y emite acciones seguras.
+- **Documentación:** [`software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md) y [`REPORTE_ENTRENAMIENTO_2026-12-02.md`](software/ai_training/docs/REPORTE_ENTRENAMIENTO_2026-12-02.md).
+
+Comando rápido con la cámara de la laptop:
+
+```powershell
+.\.venv\Scripts\python.exe software\ai_training\training\robot_camera_tof_demo.py --source 0 --chairs
+```
+
+> El modelo actual es un bootstrap con fotos de moda y aula; antes de competir hay que capturar imágenes reales a la altura del robot y recalibrar el ToF con obstáculos reales.

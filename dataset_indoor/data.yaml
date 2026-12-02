@@ -1,4 +1,5 @@
-path: /home/paul/Documents/workfiles/proyecto-robot-autonomo/dataset_indoor
+# Portable: paths below resolve from this data.yaml, independent of machine.
+path: .
 train: images/train
 val: images/val
 nc: 11

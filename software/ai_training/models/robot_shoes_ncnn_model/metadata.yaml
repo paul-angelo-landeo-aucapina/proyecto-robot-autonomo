@@ -1,0 +1,19 @@
+description: Ultralytics YOLO11n model trained on D:\proyecto-robot-autonomo\proyecto-robot-autonomo\dataset_shoes\.runtime_b7aviksc.yaml
+author: Ultralytics
+date: "2026-12-02T17:30:02.706979-05:00"
+version: "8.4.225"
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: detect
+head: Detect
+batch: 1
+imgsz:
+- 320
+- 320
+names:
+  0: shoe
+args:
+  quantize: null
+channels: 3
+end2end: false
