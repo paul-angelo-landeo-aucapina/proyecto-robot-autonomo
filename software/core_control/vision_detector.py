@@ -6,6 +6,7 @@ import math
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -137,7 +138,7 @@ class CameraStream:
 
 class VisionDetector:
     """
-    Threaded detector wrapper supporting Ultralytics NCNN/ONNX/PT models
+    Detector using native NCNN, with optional Ultralytics ONNX/PT support on PC
     and an optional mock mode for simulation or offline testing.
     """
 
@@ -156,12 +157,19 @@ class VisionDetector:
         self.target_classes = target_classes or DEFAULT_INDOOR_CLASSES
         self.mock = mock
         self._model = None
+        self._native_ncnn = False
         self._active_class_map: Dict[int, str] = dict(self.target_classes)
 
         if not self.mock and model_path:
-            from ultralytics import YOLO
+            if Path(model_path).is_dir():
+                from ncnn_detector import NCNNDetector
 
-            self._model = YOLO(model_path, task="detect")
+                self._model = NCNNDetector(model_path, imgsz)
+                self._native_ncnn = True
+            else:
+                from ultralytics import YOLO
+
+                self._model = YOLO(model_path, task="detect")
             self._active_class_map = self._resolve_model_classes(getattr(self._model, "names", None))
 
     def _resolve_model_classes(self, model_names: object) -> Dict[int, str]:
@@ -188,22 +196,21 @@ class VisionDetector:
 
         h, w = frame.shape[:2]
         class_ids = list(self._active_class_map.keys())
-        results = self._model.predict(
-            frame,
-            imgsz=self.imgsz,
-            conf=self.conf,
-            classes=class_ids,
-            verbose=False,
-        )
+        if self._native_ncnn:
+            predictions = self._model.predict(frame, conf=self.conf, classes=class_ids)
+        else:
+            results = self._model.predict(
+                frame, imgsz=self.imgsz, conf=self.conf, classes=class_ids, verbose=False,
+            )
+            predictions = [
+                (*box.xyxy[0].tolist(), float(box.conf[0].item()), int(box.cls[0].item()))
+                for box in results[0].boxes
+            ] if results else []
         detections: List[Detection] = []
-        if not results or len(results[0].boxes) == 0:
-            return detections
-
         focal_px = (w * 0.5) / math.tan(self.hfov_rad * 0.5)
-        for box in results[0].boxes:
-            cls_id = int(box.cls[0].item())
-            score = float(box.conf[0].item())
-            x1, y1, x2, y2 = [int(round(v)) for v in box.xyxy[0].tolist()]
+        for *bbox, score, cls_id in predictions:
+            cls_id, score = int(cls_id), float(score)
+            x1, y1, x2, y2 = [int(round(v)) for v in bbox]
             label = self._active_class_map.get(cls_id, f"class_{cls_id}")
             dist_m = estimate_monocular_distance(label, y2 - y1, h, focal_px)
             cx = 0.5 * (x1 + x2)

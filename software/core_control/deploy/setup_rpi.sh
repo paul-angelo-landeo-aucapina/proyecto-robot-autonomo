@@ -50,6 +50,12 @@ fi
 
 echo "[4/5] Creating Python virtualenv with --system-site-packages (exposes apt Picamera2)..."
 mkdir -p "$APP_DIR"
+# Pi OS may mount /tmp as a small RAM-backed filesystem. Keep pip's
+# temporary wheels on the microSD instead, including for its own upgrade.
+export TMPDIR
+TMPDIR="$(mktemp -d "$APP_DIR/.pip-tmp.XXXXXX")"
+trap 'rm -rf -- "$TMPDIR"' EXIT
+export PIP_NO_CACHE_DIR=1
 python3 -m venv --system-site-packages "$VENV_DIR"
 "$VENV_DIR/bin/pip" install --upgrade pip
 "$VENV_DIR/bin/pip" install -r "$APP_DIR/core_control/requirements_rpi.txt"
