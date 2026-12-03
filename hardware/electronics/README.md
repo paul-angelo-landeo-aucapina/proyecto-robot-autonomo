@@ -118,13 +118,102 @@ Ambos sensores `VL53L0X` comparten la dirección de fábrica `0x29`:
 
 ### D. Variante Compacta DIY 2 Capas (Planchado y Ácido Férrico) — `AJV-PiZero v3.2` (`hardware/electronics/kicad_esp32_pizero_diy2l/`)
 - [`ajv_esp32_pizero_diy2l.kicad_pro`](kicad_esp32_pizero_diy2l/ajv_esp32_pizero_diy2l.kicad_pro), [`.kicad_dru`](kicad_esp32_pizero_diy2l/ajv_esp32_pizero_diy2l.kicad_dru), [`.kicad_sch`](kicad_esp32_pizero_diy2l/ajv_esp32_pizero_diy2l.kicad_sch) (**`0` infracciones ERC**) y [`.kicad_pcb`](kicad_esp32_pizero_diy2l/ajv_esp32_pizero_diy2l.kicad_pcb) (**`0` infracciones DRC**, **`0` elementos sin conectar**, **`0` problemas de paridad**).
-- **Diseño para fabricación casera y componentes extraíbles (`75.0 × 140.0 mm`, 2 capas `F.Cu + B.Cu`)**: pistas de `0.80 mm` (señal), `1.20 mm` (`+3V3`, `+5V`, `MOT_*`) y `1.50 mm` (potencia/`PGND`/`SW_GND`), separación mínima `0.60 mm`, salidas de pads solo en `B.Cu`, zonas `DGND` en ambas caras con antena `U1` libre de cobre (`15 mm`), módulos `U1–U4` y `U6` sobre `espadines hembra`, borneras `KF301` (`J1–J4`) y **`98` vías de alambre soldado** (`Ø 2.20 mm`, taladro `0.90 mm`) listadas en [`fab/VIAS.txt`](kicad_esp32_pizero_diy2l/fab/VIAS.txt).
-- **Exportables para planchado, taladrado y BOM ([`kicad_esp32_pizero_diy2l/fab/`](kicad_esp32_pizero_diy2l/fab/))**: [`B_Cu_toner_transfer.pdf`](kicad_esp32_pizero_diy2l/fab/B_Cu_toner_transfer.pdf) / [`.svg`](kicad_esp32_pizero_diy2l/fab/B_Cu_toner_transfer.svg), [`F_Cu_toner_transfer_mirrored.pdf`](kicad_esp32_pizero_diy2l/fab/F_Cu_toner_transfer_mirrored.pdf) / [`.svg`](kicad_esp32_pizero_diy2l/fab/F_Cu_toner_transfer_mirrored.svg), [`F_Silkscreen_assembly.pdf`](kicad_esp32_pizero_diy2l/fab/F_Silkscreen_assembly.pdf), [`MDF_drill_template_1_1.pdf`](kicad_esp32_pizero_diy2l/fab/MDF_drill_template_1_1.pdf), [`bom.csv`](kicad_esp32_pizero_diy2l/fab/bom.csv), [`ajv_esp32_pizero_diy2l.step`](kicad_esp32_pizero_diy2l/fab/ajv_esp32_pizero_diy2l.step), [`gerbers/`](kicad_esp32_pizero_diy2l/fab/gerbers/) y vistas [`board_top.png`](kicad_esp32_pizero_diy2l/fab/board_top.png) / [`board_bottom.png`](kicad_esp32_pizero_diy2l/fab/board_bottom.png).
+- **Diseño para fabricación casera y componentes extraíbles (`100.0 × 150.0 mm`, 2 capas `F.Cu + B.Cu`, `4` agujeros de montaje `M3` `H1–H4` de `Ø 3.2 mm` en el patrón del chasis MDF: `74 × 106 mm`, en `(13, 26)`, `(87, 26)`, `(13, 132)` y `(87, 132)` mm desde la esquina de la placa)**: perfil de reglas **A** (`scripts/diy_rules.py`, fuente única de verdad): pistas de señal `0.50 mm` con separación `0.45 mm`; potencia sin cambios, `1.20 mm` (`+3V3`, `+5V`, `MOT_*`) y `1.50 mm` (`VBAT_RAW`, `VBAT_SW`, `VM`, `VIN_BUCK`, `PGND`, `SW_GND`); zona `DGND` con separación `0.60 mm`. Salidas de pads solo en `B.Cu`, zonas `DGND` en ambas caras con antena `U1` libre de cobre (`15 mm`), módulos `U1–U3` y `U6` sobre `espadines hembra`, `U4` (`MPU6050 GY-521`) y `J5`/`J6` (cabeceras `1×6` para `CJVL53L0XV2`) montados por `B.Cu` y soldados por `F.Cu`, borneras `KF301` (`J1–J4`) y **`83` vías de alambre soldado** (`Ø 1.80 mm`, taladro `0.90 mm`, anillo `0.45 mm`) listadas en [`fab/VIAS.txt`](kicad_esp32_pizero_diy2l/fab/VIAS.txt).
+- **Exportables para planchado, taladrado y BOM ([`kicad_esp32_pizero_diy2l/fab/`](kicad_esp32_pizero_diy2l/fab/))**: [`B_Cu_toner_transfer.pdf`](kicad_esp32_pizero_diy2l/fab/B_Cu_toner_transfer.pdf) / [`.svg`](kicad_esp32_pizero_diy2l/fab/B_Cu_toner_transfer.svg), [`F_Cu_toner_transfer_mirrored.pdf`](kicad_esp32_pizero_diy2l/fab/F_Cu_toner_transfer_mirrored.pdf) / [`.svg`](kicad_esp32_pizero_diy2l/fab/F_Cu_toner_transfer_mirrored.svg), [`F_Silkscreen_assembly.pdf`](kicad_esp32_pizero_diy2l/fab/F_Silkscreen_assembly.pdf) / [`B_Silkscreen_assembly.pdf`](kicad_esp32_pizero_diy2l/fab/B_Silkscreen_assembly.pdf), [`MDF_drill_template_1_1.pdf`](kicad_esp32_pizero_diy2l/fab/MDF_drill_template_1_1.pdf), [`bom.csv`](kicad_esp32_pizero_diy2l/fab/bom.csv), [`ajv_esp32_pizero_diy2l.step`](kicad_esp32_pizero_diy2l/fab/ajv_esp32_pizero_diy2l.step), [`gerbers/`](kicad_esp32_pizero_diy2l/fab/gerbers/), reportes [`drc.rpt`](kicad_esp32_pizero_diy2l/fab/drc.rpt) / [`erc.rpt`](kicad_esp32_pizero_diy2l/fab/erc.rpt), el **cupón de prueba de grabado y registro** (`30 × 30 mm`: [`etch_test_coupon.pdf`](kicad_esp32_pizero_diy2l/fab/etch_test_coupon.pdf) / [`.svg`](kicad_esp32_pizero_diy2l/fab/etch_test_coupon.svg) en `B.Cu` sin espejar, [`etch_test_coupon_F_mirrored.pdf`](kicad_esp32_pizero_diy2l/fab/etch_test_coupon_F_mirrored.pdf) / [`.svg`](kicad_esp32_pizero_diy2l/fab/etch_test_coupon_F_mirrored.svg) y [`etch_test_coupon_legend.pdf`](kicad_esp32_pizero_diy2l/fab/etch_test_coupon_legend.pdf), esta última solo para lectura: **no** se transfiere) y vistas [`board_top.png`](kicad_esp32_pizero_diy2l/fab/board_top.png) / [`board_bottom.png`](kicad_esp32_pizero_diy2l/fab/board_bottom.png).
 - **Especificación BOM del Fusible Principal (`F1`)**:
 
   | Ref. | Componente y N.º de Parte Exacto | Ubicación Eléctrica | Footprint y Taladrado PCB | Notas de Compra y Montaje |
   |---|---|---|---|---|
   | **`F1`** | Fusible de vidrio **`5 × 20 mm`**, **`2.5 A`**, acción rápida (**`F`**), **`250 V`** — **Littelfuse `021702.5MXP`** *(serie `217`; **NO** `02172.50MXP`)* | Entre el interruptor general (**`VBAT_SW`**) y el riel de motores/buck (**`VM`**), protegiendo el pack **`2S 18650`** (`7.4 V` nominal, `8.4 V` máx.) | `AJV_Fuse_5x20mm_P17_78` (`ajv_diy2l_lib`): pads de **`2.8 mm`**, taladro **`1.2–1.3 mm`** (`1.3 mm` en el footprint), separación entre centros **`17.78 mm`** | Comprar portafusibles/clips para PCB de **`5 × 20 mm`** y **confirmar que su separación de pines coincida con `17.78 mm` antes de taladrar**. Las fuentes consultadas indican `250 V AC` y `35 A` de poder de corte; no se halló un valor DC explícito, pero `8.4 V` está muy por debajo. |
+
+#### Plano DGND guardado y exportado en ambas caras
+
+El soporte comprado por el usuario es una **placa cobreada de DOBLE CARA de `100 × 150 mm`**, con cobre en `F.Cu` y `B.Cu`, no una placa de una sola cara. Antes de generar cualquier Gerber, hoja de tóner, STEP o render, `scripts/export_fab.py` ejecuta `kicad-cli pcb drc --refill-zones --save-board -o fab/drc.rpt ajv_esp32_pizero_diy2l.kicad_pcb` y aborta si el comando falla. Así, el plano **DGND SÍ se exporta relleno** desde el archivo guardado, no solo desde un relleno temporal en memoria.
+
+**Aclaración de los resultados DRC/zonas de esta sección:** definir las zonas o pasar DRC con `--refill-zones` no prueba que el cobre esté guardado ni exportado. Antes de esta corrección había `0 filled_polygon`; una copia sin rellenar daba `8` infracciones `via_dangling` y `7` pads sin conectar, aunque DRC con relleno en memoria pasaba. Los resultados de cero infracciones se deben comprobar también sobre una copia del archivo guardado **sin `--refill-zones`**. Las dos zonas conservan `island_removal_mode 0`, que en KiCad 10 corresponde a **eliminar siempre las islas aisladas**; no se ha cambiado el ruteo para obtener el relleno.
+
+#### Resultado del perfil A y reducción de vías (`100.0 × 150.0 mm`, Face-Down)
+
+**Resultado:** la placa cierra con `0` infracciones ERC, `0` infracciones DRC, `0` pads sin conectar y `0` errores de huella. Pasar del perfil `BASE` (pistas `0.80 / 0.60 mm`, vía `Ø 2.20 mm`) al perfil **A** bajó las vías de alambre de `107` a **`83`**, pero **no** se alcanzó el objetivo de `≤ 35` vías (`83` frente a `35`): es un aviso informativo (*advisory*) de `audit_norms_diy2l.py`, no un fallo. Cada vía sigue siendo un alambre soldado a mano.
+
+| Comprobación (parámetros por defecto) | Resultado |
+|---|---|
+| ERC (`kicad-cli sch erc`) | `0` infracciones |
+| DRC (`--schematic-parity --refill-zones`) | `0` infracciones, `0` pads sin conectar, `0` errores de huella |
+| DRC sobre copia guardada, sin `--refill-zones` | `0` infracciones, `0` pads sin conectar, `0 via_dangling`; comprueba que el plano está persistido, no solo rellenado en memoria |
+| Vías de alambre (total) | `83`: `/DGND` `16`, potencia `22`, señal `45` (`27` redes, `649` segmentos de pista) |
+| Cadenas UART (límite `45 mm`) | `41.9 mm` (`ESP TX → R9 → Pi RX`) y `37.4 mm` (`Pi TX → R8 → ESP RX`) |
+| `audit_norms_diy2l.py` | `28` comprobaciones, `0` fallos (`vías ≤ 35` es solo aviso) |
+| `check_geometry_diy2l.py` | `10` comprobaciones, `0` fallos; separación mínima real cobre-cobre `0.476 mm` (umbral `≥ 0.40 mm`) |
+| `test_diy_rules.py` | `7/7` |
+| `test_export_fab.py` | `4/4`: relleno guardado antes de exportar, aborto ante fallo y contorno MDF conservado tras guardar con KiCad |
+| `test_export_pipeline_regression.py` | `2/2`: sondeos independientes de códigos de salida, conservación del archivo ante fallos y contorno de 4 líneas/4 arcos |
+| Tiempo de enrutado | `41.7 s` |
+
+Redes con más vías: `/DGND` `16`, `+3V3` `5`, `/I2C0_SCL` `5`, `+5V` `4`, `/MOT_AIN2` `4`, `/MOT_AO2` `4`, `/MOT_STBY` `4`; las demás llevan `3` o menos.
+
+##### Perfiles de reglas y experimentos de enrutado
+
+El perfil por defecto es `A` (`DEFAULT_PROFILE='A'`); se cambia con la variable de entorno `DIY_PROFILE=BASE|A|B|C`. Distancia vía-carcasa de plástico: `1.30 mm` (auditoría) / `1.35 mm` (enrutador). Con la grilla de `0.254 mm`, el paso del perfil A es de `4` celdas (`0.52 mm` reales) frente a `6` celdas del perfil `BASE`.
+
+Se probaron `via_cost ∈ {65, 95, 120, 150}` × `fmult ∈ {1.15, 1.3, 1.45, 1.7}`, `PF_REPAIR ∈ {0, 120}` y `DGND_EXPLICIT ∈ {0, 1}` (perfil A, `100 × 150 mm`):
+
+| Variante | Resultado | Adoptada |
+|---|---|---|
+| `via_cost=95`, `fmult=1.15`, `PF_REPAIR=120`, `DGND_EXPLICIT=1` | Pasa todos los filtros estrictos: `83` vías | **Sí** (valores por defecto de `route_diy2l.py`) |
+| Otras combinaciones de `via_cost` × `fmult` o `PF_REPAIR=0` | Fallan por `1–2` infracciones DRC, UART `> 45 mm` (hasta `65.9 mm`), conflictos residuales o esquinas agudas | No |
+| `via_cost` alto | Baja a `69–73` vías, pero deja defectos de DRC o de conectividad | No |
+| `DGND_EXPLICIT=0` (cobre primero) | `DGND` queda desconectada (`dgnd_ok` falso, pads sin conectar) en las dos pruebas hechas (`via_cost` `65` y `120`) | No |
+
+##### ADVERTENCIA: el perfil A exige registro con pines (estimación del autor, no medida)
+
+Con vía `Ø 1.80 mm` y taladro `0.90 mm` el anillo anular es de solo `0.45 mm`. Una desalineación manual típica entre las dos caras de `0.2–0.3 mm` más una deriva del taladro de `~0.1 mm` deja unos `0.05 mm` de anillo útil; con `Ø 2.20 mm` quedaban unos `0.25 mm`. **Estas cifras son una estimación del autor, no una medición.**
+
+- Es **obligatorio** el registro con pines entre caras. Las **4 cruces de registro** tienen sus centros **3 mm FUERA del contorno**, cerca de las cuatro esquinas; aparecen en los **PDF A4**, pero quedan fuera del recorte de los **SVG**. Por tanto, **no sirven como agujeros de registro sobre un cobre de exactamente `100 × 150 mm`**: no hay material bajo ellas.
+- Para el cobre de doble cara de `100 × 150 mm`, usar como referencias los **centros de los 4 agujeros M3 H1–H4**, separados **`74 × 106 mm`**, en `(13,26)`, `(87,26)`, `(13,132)` y `(87,132)` mm desde la esquina de la placa. Sus centros están marcados como puntos de taladro en las hojas `B.Cu`; taladrar las referencias antes de transferir la segunda cara y usar al menos dos centros opuestos para alinear ambas caras con pines ajustados. No confundir estos centros internos con las cruces exteriores.
+- Como alternativa, usar cobre mayor, de aproximadamente **`110 × 160 mm`**, conservar el margen para las cruces exteriores durante la transferencia y recortar al contorno final después. Imprimir siempre a escala `1:1`, sin ajustar a página.
+- Sin un registro fiable, **no** usar `Ø 1.80 mm`. Alternativa documentada: `Ø 2.0 / 0.9 mm` (perfil **B**, pistas `0.70 / 0.50 mm`, `DIY_PROFILE=B`), definida en `diy_rules.py` pero **no enrutada ni validada** en este trabajo (requeriría `python3 scripts/gen_lib.py`, exportar la netlist y volver a enrutar).
+- **El resultado de tóner y ácido todavía NO está verificado.** Prueba de aceptación recomendada: imprimir, transferir y grabar primero `etch_test_coupon` (`30 × 30 mm`: pares de pistas `0.4/0.5/0.6/0.7/0.8 mm` con separaciones `0.35/0.40/0.45/0.50/0.60 mm`, pares a `45°`, `9` anillos de vía `Ø 1.8/2.0/2.2 mm` con taladro `0.9 mm` en ambas caras y `2` cruces de registro con marcas de taladro). Exigir pistas `≥ 0.40 mm` tras el grabado, sin puentes en las separaciones de `0.45 mm` y anillos `Ø 1.8 mm` completos tras taladrar con la cara opuesta registrada con pines.
+
+##### Reproducir (desde `hardware/electronics/kicad_esp32_pizero_diy2l/`)
+
+```bash
+python3 scripts/gen_lib.py
+kicad-cli sch export netlist --format kicadsexpr -o "$CLAUDE_JOB_DIR/diy.net" ajv_esp32_pizero_diy2l.kicad_sch   # place_pcb.py y pcbparse leen $CLAUDE_JOB_DIR/diy.net
+gcc -O2 -shared -fPIC scripts/astar.c -o scripts/_astar.so
+python3 scripts/route_diy2l.py            # por defecto: tlimit=240 via_cost=95 fmult=1.15, PF_REPAIR=120, DGND_EXPLICIT=1
+kicad-cli sch erc --severity-all --exit-code-violations ajv_esp32_pizero_diy2l.kicad_sch
+kicad-cli pcb drc --severity-all --exit-code-violations --schematic-parity --refill-zones --save-board ajv_esp32_pizero_diy2l.kicad_pcb
+python3 scripts/audit_norms_diy2l.py
+python3 scripts/check_geometry_diy2l.py
+python3 -I scripts/export_fab.py          # primero rellena/guarda DGND; después regenera fab/ y el cupón
+```
+
+#### Cableado externo de la placa DIY 2 Capas `AJV-PiZero v3.2` (todo lo que NO va soldado en la PCB)
+
+Todas las conexiones externas se hacen en las borneras de tornillo `KF301` (`J1–J4`, paso `5.08 mm`) y en cabeceras de `2.54 mm` (`J5` y `J6` de `1×6`, `J9` de `1×7`). Los nombres de red provienen del esquemático `ajv_esp32_pizero_diy2l.kicad_sch`.
+
+| Conector | Valor en el esquemático | Pin → Red | Qué conectar |
+|---|---|---|---|
+| **`J1`** (`KF301` 2P) | `2S_18650_7.4V` | `1` → `+VBAT_RAW`; `2` → `PGND` | Pack `2S 18650` (`7.4 V` nominal, `8.4 V` máx.): positivo del pack al pin `1`, negativo al pin `2`. **Comprobar la polaridad con multímetro antes de cerrar el interruptor**: la placa no incorpora protección dedicada contra polaridad inversa en la entrada del pack. |
+| **`J2`** (`KF301` 2P) | `MAIN_SWITCH_5A` | `1` → `VBAT_RAW`; `2` → `VBAT_SW` | Interruptor general **en serie** entre el pack y el fusible `F1` (Littelfuse `021702.5MXP`, ver tabla BOM). Usar un interruptor de **al menos `5 A`** (los picos de arranque de los motores TT superan los `2.4 A`). Los dos pines de `J2` son los dos bornes del interruptor; no se conecta nada más a este conector. |
+| **`J3`** (`KF301` 2P) | `MOTOR_L` | `1` → `MOT_AO1`; `2` → `MOT_AO2` | Motor TT **izquierdo**. Si la rueda gira al revés, intercambiar los dos cables en la bornera (no hace falta tocar el firmware). |
+| **`J4`** (`KF301` 2P) | `MOTOR_R` | `1` → `MOT_BO1`; `2` → `MOT_BO2` | Motor TT **derecho**. Mismo criterio de inversión de giro que `J3`. |
+| **`J5`** (`1×6`, `2.54 mm`) | `TOF_FRONT_0x30` | `1` → `+3V3`; `2` → `DGND`; `3` → `I2C0_SCL`; `4` → `I2C0_SDA`; `5` → sin conectar; `6` → `TOF_XSHUT_FRONT` | `CJVL53L0XV2` (`VL53L0X`) **frontal** (dirección `0x30` tras la secuencia `XSHUT`), montado por `B.Cu` y soldado por `F.Cu`. Cable `1:1` a `VIN/VCC`, `GND`, `SCL`, `SDA`, `GPIO1` (sin usar) y `XSHUT` del módulo; alimentar el módulo a `3.3 V`. |
+| **`J6`** (`1×6`, `2.54 mm`) | `TOF_REAR_0x29` | `1` → `+3V3`; `2` → `DGND`; `3` → `I2C0_SCL`; `4` → `I2C0_SDA`; `5` → sin conectar; `6` → `TOF_XSHUT_REAR` | `CJVL53L0XV2` (`VL53L0X`) **trasero** (dirección `0x29`). Mismo orden de pines que `J5`; solo cambia la línea `XSHUT`. |
+| **`J9`** (`1×7`, `2.54 mm`) | `EXPANSION_GPIO` | `1` → `+3V3`; `2` → `DGND`; `3` → `EXP_GPIO13`; `4` → `EXP_GPIO36_VP`; `5` → `PI_GPIO17`; `6` → `PI_GPIO27`; `7` → `PI_GPIO22` | Expansión opcional. `EXP_GPIO13` y `EXP_GPIO36_VP` son del ESP32 (`GPIO36` es solo entrada); `PI_GPIO17/27/22` son `GPIO` de la Raspberry Pi. Todas son lógica de `3.3 V`: **nunca** aplicar `5 V` a estos pines. |
+
+**Orden recomendado de puesta en marcha**: (1) montar y soldar la placa con el interruptor **abierto**; (2) conectar motores (`J3`, `J4`) y sensores (`J5`, `J6`); (3) conectar el pack en `J1` verificando polaridad; (4) cerrar el interruptor de `J2`.
+
+##### Montaje de la Raspberry Pi Zero 2 W (`U6`) en modo **Face-Down**
+
+- **Concepto**: se suelda una cabecera **macho `2×20`** (`2.54 mm`) por la cara **superior** de la Pi Zero 2 W; después la Pi se **voltea** y se enchufa en una cabecera **hembra `2×20`** de la placa (altura `8.5 mm`). La Pi queda boca abajo, con los conectores `mini-HDMI`, `micro-USB` y la ranura de la cámara apuntando hacia la PCB.
+- **Fijación mecánica**: `4×` separadores `M2.5` de aprox. `11 mm` en el patrón oficial de la Pi (`58 × 23 mm`; agujeros a `3.5 mm` de cada borde). Los separadores sujetan la Pi; la cabecera **no** debe soportar esfuerzos mecánicos.
+- **Referencias de serigrafía**: `PIN 1 (3V3)` marca el extremo de la cabecera donde está el pin `1` de la Pi (junto al lado `microSD`); `PIN 2 (+5V)` marca la fila contigua. La serigrafía también indica `microSD` y `CSI CAM` en los extremos correspondientes. La huella `AJV_RPi_Zero_2W_FaceDown_2P54` es la imagen **espejo en X** de la versión Face-Up: pin `1` en `(+24.13, -10.16)`, pin `2` en `(+24.13, -12.70)`, pin `39` en `(-24.13, -10.16)`, pin `40` en `(-24.13, -12.70)` (coordenadas relativas al centro del componente).
+- **Alimentación de la Pi**: llega por los pines `2` y `4` de la cabecera (red `+5V`, del buck `U3`). **ADVERTENCIA: no conectar un cargador ni un cable al `micro-USB PWR_IN` de la Pi mientras la placa esté alimentada por el pack**; dos fuentes de `5 V` en paralelo pueden dañar la Pi o el buck. Para programar la Pi por USB, retirar antes el pack o desenchufar la Pi de la cabecera.
+- **Pines de la cabecera usados**: `2`, `4` (`+5V`); `6`, `9`, `14`, `20`, `25`, `30`, `34`, `39` (`DGND`); `8` (`PI_UART_TX`), `10` (`PI_UART_RX`); `11`, `13`, `15` (`PI_GPIO17`, `PI_GPIO27`, `PI_GPIO22`, hacia `J9`). El pin `1` (`3V3` de la Pi) queda **sin conectar** a propósito.
+- **Cámara CSI-2**: la ranura `CSI` de la Pi queda en el extremo opuesto a la `microSD`. Al estar la Pi boca abajo, el cable plano sale hacia el borde de la placa; hay que dejarlo describir una curva suave (radio ≥ `5 mm`) sin plegarlo sobre los pines de `J9` ni sobre los conectores altos. La `microSD` debe quedar accesible por el extremo de la placa.
+- **Altura libre**: no soldar ni colocar componentes altos (condensadores electrolíticos, `J9` con cables) bajo la huella de la Pi; los conectores de la Pi cuelgan hacia la PCB y necesitan holgura (ver zonas de exclusión de vías en `scripts/route_diy2l.py`).
 
 ---
 
