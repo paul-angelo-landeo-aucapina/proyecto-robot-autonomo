@@ -167,20 +167,36 @@ def load_coco_instances(path: Path) -> tuple[dict, dict, dict]:
         if coco_id not in COCO_MAP or annotation.get("iscrowd", 0):
             continue
         bbox = annotation["bbox"]
-        box_area = max(1.0, float(bbox[2]) * float(bbox[3]))
+        x, y, bw, bh = (float(v) for v in bbox)
+        box_area = max(1.0, bw * bh)
         solidity = float(annotation.get("area", box_area)) / box_area
         local = COCO_MAP[coco_id]
-        minimum = {0: 0.30, 2: 0.45, 3: 0.50}[local]
+        minimum = {0: 0.45, 2: 0.55, 3: 0.55}[local]
+        aspect = bh / max(1.0, bw)
+        center_x, center_y = (x + bw / 2), (y + bh / 2)
+        image = images.get(annotation["image_id"])
+        if image is None:
+            continue
         if solidity < minimum:
             continue  # heavily occluded/ambiguous box
+        if not (0.03 <= center_x / max(1, image["width"]) <= 0.97):
+            continue
+        if not (0.03 <= center_y / max(1, image["height"]) <= 0.97):
+            continue
+        if local == 0 and not 0.3 <= aspect <= 5.0:
+            continue
+        if local in (2, 3) and not 0.5 <= aspect <= 3.0:
+            continue
         labels[annotation["image_id"]].append((local, bbox))
     return images, {item["id"]: item for item in data["categories"]}, labels
 
 
-def select_coco(labels: dict[int, list[tuple[int, list[float]]]], images: dict, target: int, rng: random.Random) -> list[int]:
+def select_coco(labels: dict[int, list[tuple[int, list[float]]]], images: dict, target: int,
+                rng: random.Random, exclude: set[int] | None = None) -> list[int]:
+    exclude = exclude or set()
     by_class: dict[int, list[int]] = defaultdict(list)
     for image_id, objects in labels.items():
-        if image_id not in images or not 1 <= len(objects) <= 8:
+        if image_id in exclude or image_id not in images or not 1 <= len(objects) <= 6:
             continue
         width, height = images[image_id]["width"], images[image_id]["height"]
         area_image = max(1, width * height)
@@ -188,11 +204,11 @@ def select_coco(labels: dict[int, list[tuple[int, list[float]]]], images: dict, 
         for cls in classes:
             if cls == 0:
                 areas = [w * h / area_image for c, (x, y, w, h) in objects if c == 0]
-                if max(areas, default=0) >= 0.03:
+                if max(areas, default=0) >= 0.04:
                     by_class[cls].append(image_id)
             else:
                 areas = [w * h / area_image for c, (x, y, w, h) in objects if c == cls]
-                if max(areas, default=0) >= 0.025:
+                if max(areas, default=0) >= 0.03:
                     by_class[cls].append(image_id)
     # Backpack/chair are rarer per image, so give them more image quota.
     quotas = {0: int(target * 0.30), 2: int(target * 0.38), 3: int(target * 0.32)}
@@ -213,12 +229,13 @@ def select_coco(labels: dict[int, list[tuple[int, list[float]]]], images: dict, 
 
 
 def download_coco(out: Path, images: dict, labels: dict, selected: list[int], split: str,
-                  workers: int, hashes: set[str], counts: Counter) -> int:
+                  workers: int, hashes: set[str], counts: Counter, url_split: str | None = None) -> int:
+    url_split = url_split or split
     dest_dir = out / "images" / split
     dest_dir.mkdir(parents=True, exist_ok=True)
     labels_dir = out / "labels" / split
     labels_dir.mkdir(parents=True, exist_ok=True)
-    cache_dir = COCO / "images" / f"{split}2017"
+    cache_dir = COCO / "images" / f"{url_split}2017"
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     def worker(image_id: int):
@@ -226,7 +243,7 @@ def download_coco(out: Path, images: dict, labels: dict, selected: list[int], sp
         file_name = meta["file_name"]
         cached = cache_dir / file_name
         if not cached.exists():
-            url = f"http://images.cocodataset.org/{split}2017/{file_name}"
+            url = f"http://images.cocodataset.org/{url_split}2017/{file_name}"
             request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             try:
                 with urllib.request.urlopen(request, timeout=60) as response:
@@ -289,13 +306,19 @@ def main() -> int:
     add_user(out, hashes, counts, chair_model)
 
     rng = random.Random(args.seed)
-    for split, target in (("train", args.coco_train), ("val", args.coco_val)):
-        print(f"== COCO {split} ==")
-        images, _, labels = load_coco_instances(COCO / "annotations" / f"instances_{split}2017.json")
-        selected = select_coco(labels, images, target, rng)
-        print(f"  imágenes únicas seleccionadas: {len(selected)}")
-        written = download_coco(out, images, labels, selected, split, args.workers, hashes[split], counts[split])
-        print(f"  imágenes descargadas y etiquetadas: {written}")
+    print("== COCO train2017 (train/val propios) ==")
+    images, _, labels = load_coco_instances(COCO / "annotations" / "instances_train2017.json")
+    selected_train = select_coco(labels, images, args.coco_train, rng)
+    print(f"  train único seleccionado: {len(selected_train)}")
+    written = download_coco(out, images, labels, selected_train, "train", args.workers,
+                            hashes["train"], counts["train"], url_split="train")
+    print(f"  train descargado y etiquetado: {written}")
+
+    selected_val = select_coco(labels, images, args.coco_val, rng, exclude=set(selected_train))
+    print(f"  val único seleccionado: {len(selected_val)}")
+    written = download_coco(out, images, labels, selected_val, "val", args.workers,
+                            hashes["val"], counts["val"], url_split="train")
+    print(f"  val descargado y etiquetado: {written}")
 
     (out / "data.yaml").write_text(
         "# Robot vision: personas, zapatos, mochilas y sillas\n"
