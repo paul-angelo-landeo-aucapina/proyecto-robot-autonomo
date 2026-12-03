@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Fuse the trained shoe detector with the ToF obstacle model.
+"""Fuse the trained multi-class detector with the ToF obstacle model.
 
 Runs on Windows (webcam or video) and on the Raspberry Pi (CSI/USB camera).
-The visual model detects shoes; the VL53L0X model detects low obstacles such as
-chair legs. Output is a safe action for the robot: AVANZAR, GIRAR_*, EVITAR or
-DETENER.
+Classes: person, shoe, backpack, chair. The VL53L0X model detects low obstacles
+such as chair legs. Output is a safe action: AVANZAR, GIRAR_*, EVITAR or DETENER.
 
 Examples:
     python robot_camera_tof_demo.py --source 0
     python robot_camera_tof_demo.py --source 0 --tof-port COM5 --save demo.mp4
-    python robot_camera_tof_demo.py --source dataset_shoes/images/val --no-display
+    python robot_camera_tof_demo.py --source FOTOS --no-display --save work/fotos_demo
 """
 
 from __future__ import annotations
@@ -25,6 +24,8 @@ from pathlib import Path
 
 import cv2
 
+from image_utils import imread, imwrite
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "software" / "ai_training" / "tof"))
 from tof_calibration import SENSORS, decide  # noqa: E402
@@ -34,7 +35,7 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", type=Path, default=ROOT / "software/ai_training/models/robot_shoes_best.pt")
+    parser.add_argument("--model", type=Path, default=ROOT / "software/ai_training/models/robot_vision_best.pt")
     parser.add_argument("--source", default="0", help="Camera index, image, video or directory")
     parser.add_argument("--tof-model", type=Path, default=ROOT / "software/ai_training/tof/tof_model.json")
     parser.add_argument("--tof-port", help="Serial port streaming JSON distances; omit to simulate")
@@ -114,30 +115,44 @@ class TemporalFilter:
         return self.hits >= self.min_consecutive
 
 
-def fuse_action(tof_action: str, shoe_boxes: list[tuple[float, float, float, float]],
-                chair_boxes: list[tuple[float, float, float, float]], width: int, height: int) -> tuple[str, str]:
-    close_shoe = None
-    for x1, y1, x2, y2 in shoe_boxes:
-        box_w, box_h = x2 - x1, y2 - y1
-        bottom = y2 / max(1, height)
-        area = (box_w * box_h) / max(1, width * height)
-        if bottom > 0.55 and (area > 0.015 or box_w / max(1, width) > 0.12):
-            close_shoe = (x1 + x2) / 2
-    close_chair = None
-    for x1, y1, x2, y2 in chair_boxes:
+CLASS_COLORS = {
+    "person": (0, 220, 0),
+    "shoe": (255, 170, 0),
+    "backpack": (0, 140, 255),
+    "chair": (255, 0, 180),
+}
+
+
+def _near(boxes: list[tuple[float, float, float, float]], width: int, height: int,
+          min_area: float, min_bottom: float) -> tuple[float, float] | None:
+    best = None
+    for x1, y1, x2, y2 in boxes:
         area = ((x2 - x1) * (y2 - y1)) / max(1, width * height)
-        if area > 0.03 or (y2 / max(1, height) > 0.7 and area > 0.01):
-            close_chair = (x1 + x2) / 2
+        bottom = y2 / max(1, height)
+        if area >= min_area and bottom >= min_bottom:
+            if best is None or area > best[0]:
+                best = (area, (x1 + x2) / 2)
+    return None if best is None else best[1]
+
+
+def fuse_action(tof_action: str, detections: dict[str, list[tuple[float, float, float, float]]],
+                width: int, height: int) -> tuple[str, str]:
+    person = _near(detections.get("person", []), width, height, 0.02, 0.45)
+    obstacle = _near(detections.get("chair", []) + detections.get("backpack", []), width, height, 0.025, 0.55)
+    shoe = _near(detections.get("shoe", []), width, height, 0.012, 0.55)
+
     if tof_action.startswith("DETENER"):
         return tof_action, "ToF: obstáculo a distancia crítica"
-    # Safety first: any ToF caution manoeuvre outranks the visual detections.
+    if person is not None:
+        return "DETENER_PERSONA", "Persona en la trayectoria"
+    # Safety first: any ToF caution manoeuvre outranks visual obstacles.
     if tof_action != "AVANZAR":
         return tof_action, "Obstáculo cercano (ToF)"
-    if close_chair is not None:
-        turn = "GIRAR_DERECHA" if close_chair < width / 2 else "GIRAR_IZQUIERDA"
-        return f"EVITAR_SILLA_{turn}", "Silla en la trayectoria (cámara)"
-    if close_shoe is not None:
-        turn = "GIRAR_DERECHA" if close_shoe < width / 2 else "GIRAR_IZQUIERDA"
+    if obstacle is not None:
+        turn = "GIRAR_DERECHA" if obstacle < width / 2 else "GIRAR_IZQUIERDA"
+        return f"EVITAR_OBSTACULO_{turn}", "Silla/mochila en la trayectoria"
+    if shoe is not None:
+        turn = "GIRAR_DERECHA" if shoe < width / 2 else "GIRAR_IZQUIERDA"
         return f"EVITAR_ZAPATO_{turn}", "Zapato en la trayectoria"
     return tof_action, "Vía libre" if tof_action == "AVANZAR" else "Obstáculo cercano (ToF)"
 
@@ -161,7 +176,9 @@ def load_sources(source: str):
 def main() -> int:
     args = parse_args()
     if not args.model.is_file():
-        print(f"[ERROR] No existe el modelo: {args.model}\nEntrena primero con train_indoor_yolo.py", file=sys.stderr)
+        print(f"[ERROR] No existe el modelo: {args.model}\n"
+              "Usa --model con un .pt existente (p. ej. software/ai_training/models/robot_shoes_best.pt).",
+              file=sys.stderr)
         return 2
     if not args.tof_model.is_file():
         print(f"[ERROR] No existe el modelo ToF: {args.tof_model}", file=sys.stderr)
@@ -170,11 +187,10 @@ def main() -> int:
     from ultralytics import YOLO
 
     model = YOLO(str(args.model))
-    shoe_ids = {int(index) for index, name in model.names.items()
-                if str(name).lower() in {"shoe", "shoes", "zapato", "zapatos"}}
+    class_names = {int(index): str(name).lower() for index, name in model.names.items()}
     chair_model = None
     chair_ids = set()
-    if args.chairs:
+    if args.chairs and "chair" not in class_names.values():
         if not args.chair_model.is_file():
             print(f"[ERROR] No existe el modelo COCO: {args.chair_model}", file=sys.stderr)
             return 2
@@ -198,46 +214,54 @@ def main() -> int:
                 if not ok:
                     break
             elif kind == "image":
-                frame = cv2.imread(str(frames[0]))
+                frame = imread(frames[0])
                 if frame is None:
                     return 2
             else:
                 if index >= len(frames):
                     break
-                frame = cv2.imread(str(frames[index]))
+                frame = imread(frames[index])
                 if frame is None:
                     index += 1
                     continue
             height, width = frame.shape[:2]
             result = model.predict(frame, imgsz=args.imgsz, conf=args.conf, verbose=False)[0]
-            boxes = []
+            detections: dict[str, list[tuple[float, float, float, float]]] = {}
             for box in result.boxes:
-                if shoe_ids and int(box.cls[0]) not in shoe_ids:
-                    continue
+                cls_name = class_names.get(int(box.cls[0]), f"class_{int(box.cls[0])}")
                 x1, y1, x2, y2 = (float(v) for v in box.xyxy[0].tolist())
-                boxes.append((x1, y1, x2, y2))
-                cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 220, 0), 2)
-                cv2.putText(frame, f"zapato {float(box.conf[0]):.2f}", (int(x1), max(18, int(y1) - 6)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 220, 0), 2)
+                detections.setdefault(cls_name, []).append((x1, y1, x2, y2))
+                color = CLASS_COLORS.get(cls_name, (200, 200, 200))
+                cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
+                cv2.putText(frame, f"{cls_name} {float(box.conf[0]):.2f}", (int(x1), max(18, int(y1) - 6)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
 
-            chair_boxes = []
             if chair_model is not None:
                 chair_result = chair_model.predict(frame, imgsz=512, conf=args.chair_conf,
                                                    classes=sorted(chair_ids), verbose=False)[0]
                 for box in chair_result.boxes:
                     x1, y1, x2, y2 = (float(v) for v in box.xyxy[0].tolist())
-                    chair_boxes.append((x1, y1, x2, y2))
-                    cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 165, 255), 2)
-                    cv2.putText(frame, f"silla {float(box.conf[0]):.2f}", (int(x1), max(18, int(y1) - 6)),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 165, 255), 2)
+                    detections.setdefault("chair", []).append((x1, y1, x2, y2))
+                    cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), CLASS_COLORS["chair"], 2)
+                    cv2.putText(frame, f"chair {float(box.conf[0]):.2f}", (int(x1), max(18, int(y1) - 6)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.55, CLASS_COLORS["chair"], 2)
 
             distances = tof.read()
-            filtered = {sensor: filters[sensor].update(value <= tof_model["caution_cm"][sensor])
+            caution = tof_model["caution_cm"]
+            critical = tof_model["critical_cm"]
+            filtered = {sensor: filters[sensor].update(value <= caution[sensor])
                         for sensor, value in distances.items()}
-            effective = {sensor: (min(distances[sensor], tof_model["caution_cm"][sensor]) if filtered[sensor]
-                                  else distances[sensor]) for sensor in SENSORS}
+            effective = {}
+            for sensor, value in distances.items():
+                if value <= critical[sensor]:
+                    effective[sensor] = value  # critical: immediate stop, no filtering
+                elif filtered[sensor]:
+                    effective[sensor] = min(value, caution[sensor])
+                else:
+                    # Suppress single-frame caution spikes until 3 consecutive hits.
+                    effective[sensor] = max(value, caution[sensor] + 1.0)
             tof_action = decide(effective, tof_model)
-            action, reason = fuse_action(tof_action, boxes, chair_boxes, width, height)
+            action, reason = fuse_action(tof_action, detections, width, height)
 
             color = (0, 200, 0) if action == "AVANZAR" else (0, 165, 255) if action.startswith("GIRAR") else (0, 0, 255)
             cv2.rectangle(frame, (0, 0), (width, 78), (24, 24, 24), -1)
@@ -247,18 +271,17 @@ def main() -> int:
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, (230, 230, 230), 1)
             index += 1
             if index % 15 == 0 or kind == "image":
+                counts = " ".join(f"{name}={len(values)}" for name, values in sorted(detections.items()))
                 print(f"[{index:04d}] {action:26s} I={distances['izquierda']:5.1f} "
-                      f"C={distances['centro']:5.1f} D={distances['derecha']:5.1f} zapatos={len(boxes)} sillas={len(chair_boxes)}", flush=True)
+                      f"C={distances['centro']:5.1f} D={distances['derecha']:5.1f} {counts}", flush=True)
 
             if args.save:
                 if kind == "image":
                     out = args.save if args.save.suffix else args.save.with_suffix(".jpg")
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    cv2.imwrite(str(out), frame)
+                    imwrite(out, frame)
                 elif kind == "images":
                     out_dir = args.save if args.save.suffix == "" else args.save.with_suffix("")
-                    out_dir.mkdir(parents=True, exist_ok=True)
-                    cv2.imwrite(str(out_dir / f"{index:04d}_{frames[index - 1].stem}.jpg"), frame)
+                    imwrite(out_dir / f"{index:04d}_{frames[index - 1].stem}.jpg", frame)
                 else:
                     if writer is None:
                         fourcc = cv2.VideoWriter_fourcc(*"mp4v")

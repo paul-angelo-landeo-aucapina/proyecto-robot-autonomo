@@ -16,6 +16,11 @@ Este documento es una guía operacional directa. Si encuentras un fallo o códig
 | Simulación consume 100% CPU o pantalla negra en Wayland | Interfaz gráfica intentando abrir en compositor no compatible. | `echo $XDG_SESSION_TYPE` | Usar modo servidor headless: `gz sim -s -r <archivo.world>` |
 | Procesos zombis de Gazebo corriendo de fondo | Instancias previas no cerradas limpiamente. | `pgrep -a "gz sim"` | `pkill -f "gz sim"` |
 | `command not found: gazebo` | Intento de invocar binario deprecado de Gazebo Classic. | `which gz` | Usar la CLI moderna: `gz sim -r <archivo.world>` |
+| `Dataset '...' images not found` | Se pasó `data.yaml` portable directamente a Ultralytics; `path: .` se resuelve contra el CWD. | `train_indoor_yolo.py --validate-only` | Usar `train_indoor_yolo.py` o generar un YAML con ruta absoluta |
+| `ModuleNotFoundError: No module named 'ultralytics'` | Faltan dependencias de visión. | `python -c "import ultralytics"` | `pip install -r software/ai_training/training/requirements.txt` |
+| `PermissionError [WinError 32] .runtime_*.yaml` | Otro proceso/antivirus bloquea el YAML temporal. | Cerrar visores y procesos Python | Reintentar; el script borra el temporal en `finally` |
+| `KeyError: 'centro'` al leer ToF | El emisor envía 2 zonas (`front/rear`) y la demo espera 3 (`izquierda/centro/derecha`). | Revisar la línea JSON/serie | Adaptar el contrato de sensores o el emisor |
+| `03_optimize_export.py` borra la carpeta de salida | El exportador usa `shutil.rmtree` sobre `--output-dir`. | `Test-Path <destino>` | Exportar a una ruta nueva y reemplazar después |
 
 ---
 
@@ -91,13 +96,13 @@ Este documento es una guía operacional directa. Si encuentras un fallo o códig
   python -c "import torch; print('CUDA disponible:', torch.cuda.is_available())"
 
   # 3. Lanzar TensorBoard
-  tensorboard --logdir ./runs/
+  tensorboard --logdir software/ai_training/runs/
   ```
 - **Solución en Windows**:
   ```cmd
   # En CMD / PowerShell
   .venv\Scripts\activate
-  tensorboard --logdir ./runs/
+  tensorboard --logdir software/ai_training/runs/
   ```
 
 ---
@@ -113,3 +118,43 @@ Este documento es una guía operacional directa. Si encuentras un fallo o códig
   Get-Process | Where-Object {$_.ProcessName -like "*gz*"} | Stop-Process -Force
   docker stop $(docker ps -q --filter ancestor=osrf/ros:jazzy-simulation)
   ```
+
+---
+
+### 6. Problemas de YOLO / ToF
+
+#### `Dataset '...' images not found`
+- **Causa**: `data.yaml` usa `path: .` y Ultralytics lo resuelve contra el directorio de trabajo, no contra el YAML.
+- **Solución**:
+  ```powershell
+  .\.venv\Scripts\python.exe software\ai_training\training\train_indoor_yolo.py `
+    --data dataset_shoes\data.yaml --validate-only
+  ```
+  Para evaluación manual, genera un YAML temporal con `path` absoluto; no edites el `data.yaml` versionado.
+
+#### `PermissionError [WinError 32] ... .runtime_*.yaml`
+- **Causa**: otro proceso (antivirus, visor, segunda instancia de Python) mantiene abierto el YAML temporal.
+- **Solución**: cierra visores y procesos Python, espera unos segundos y reintenta. El script lo borra en `finally`, pero Windows no permite borrar archivos abiertos.
+
+#### `ModuleNotFoundError: No module named 'ultralytics'`
+- **Solución**:
+  ```powershell
+  .\.venv\Scripts\python.exe -m pip install -r software\ai_training\training\requirements.txt
+  ```
+
+#### La demo no detecta zapatos
+- Comprueba que `--model` apunte a `software/ai_training/models/robot_shoes_best.pt` (clase `shoe`) y no a `yolo11n.pt` (COCO).
+- Verifica que la imagen tenga el zapato visible y que `--conf` no sea demasiado alto (por defecto 0.35).
+- Si usas el NCNN, exportado a 320, prueba `--imgsz 320`; no mezcles 384/320 al diagnosticar.
+
+#### `KeyError: 'centro'` o ToF sin datos
+- La demo espera `{"izquierda": ..., "centro": ..., "derecha": ...}`. El firmware actual envía `TEL:<front_mm>,<rear_mm>,...`.
+- Solución temporal: adaptar el emisor o usar `--tof-csv` con un CSV de 3 columnas. Solución definitiva: unificar el contrato de 2 vs 3 sensores (ver guía, sección 6.4).
+
+#### `--keys` no responde en Linux
+- `tof_calibration.py collect --keys` usa `msvcrt`, disponible solo en Windows.
+- En Linux usa capturas con `--label 0` / `--label 1` o adapta la lectura de teclas.
+
+#### El exportador NCNN borró mi modelo
+- `03_optimize_export.py` hace `shutil.rmtree(--output-dir)` si existe.
+- Exporta siempre a una ruta nueva; conserva una copia del modelo activo antes de reemplazar.

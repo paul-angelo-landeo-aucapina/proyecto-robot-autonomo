@@ -62,7 +62,7 @@ graph TD
 
 - **[`firmware/`](firmware/):** **[Activo]** Firmware C++17 dual-target (`[env:esp32-s3-devkitc-1]` para `AJV v2.0` con ToF frontal dual $\pm 20^\circ$ y `[env:esp32doit-devkit-v1]` para `AJV-PiZero v3.1` con ToF **Frontal $0^\circ$ + Trasero $180^\circ$**), con drivers `TB6612FNG`, `MPU6050`, `2x VL53L0X`, `SSD1306 OLED` (dual o único `0x3C`), `INMP441` y puente `UART2` con Raspberry Pi Zero 2 W.
 - **[`ai_training/`](ai_training/):** **[Activo]** Simulación física, mundos SDF, modelo URDF actualizado, entrenamiento DQN PyTorch y simulador visual 2D. Consultar el [README de ai_training](ai_training/README.md).
-- **`core_control/` y `simulation/`:** Marcadores de espacio reservados para futura expansión de nodos ROS 2 distribuidos.
+- **`core_control/` y `simulation/`:** `core_control/` contiene el runtime de navegación y visión para la Raspberry Pi; `simulation/` agrupa escenarios y guías de Gazebo. Consultar sus README respectivos.
 
 ---
 
@@ -117,15 +117,28 @@ Se ejecutó el entrenamiento del detector de zapatos y la calibración de obstá
 
 | Componente | Archivo | Estado |
 | :--- | :--- | :--- |
-| Dataset zapatos | `dataset_shoes/` | 578 imágenes Fashionpedia + 9 fotos reales (`FOTOS/`) |
-| Entrenamiento | `ai_training/training/train_indoor_yolo.py` | Ejecutado en CPU; modelo estable en `ai_training/models/robot_shoes_best.pt` y NCNN en `ai_training/models/robot_shoes_ncnn_model/` |
-| Fotos del usuario | `ai_training/training/integrate_fotos.py` | 9 fotos de zapatos etiquetadas + 9 negativos de aula |
-| Validación sillas | `ai_training/training/validate_fotos_pipeline.py` | 6/6 imágenes de aula con sillas (19 detecciones) |
-| Calibración ToF | `ai_training/tof/tof_calibration.py` | Umbrales y filtro temporal en `tof_model.json` |
-| Demo integrada | `ai_training/training/robot_camera_tof_demo.py` | Cámara + zapatos + sillas + ToF |
+| Dataset zapatos | `dataset_shoes/` | 578 imágenes (560 Fashionpedia + 18 derivadas de `FOTOS/`), 494 train / 84 val; 796 / 144 cajas |
+| Entrenamiento | `ai_training/training/train_indoor_yolo.py` | Ejecutado en CPU; modelo base en `ai_training/models/robot_shoes_best.pt` y NCNN en `ai_training/models/robot_shoes_ncnn_model/` |
+| Fotos del usuario | `ai_training/training/integrate_fotos.py` | 9 fotos de zapatos etiquetadas + 9 negativos de aula integrados; `FOTOS/` tiene 47 archivos y solo 10 están en el dataset |
+| Validación sillas | `ai_training/training/validate_fotos_pipeline.py` | Smoke test, no benchmark; el snapshot del 2 dic dio 6/6 imágenes de aula con sillas, pero una imagen produjo un falso positivo de zapato |
+| Dataset multiclase | `dataset_robot/` | 4 clases (person, shoe, backpack, chair), 1091 train / 309 val; auditoría sin errores ni fugas |
+| Captura cámara real | `ai_training/training/capture_camera_frames.py` | Windows DirectShow, índices 0/1 verificados; guarda frames crudos |
+| Anotación/importación | `annotate_camera_frames.py`, `import_camera_frames.py` | Cajas YOLO, deduplicación y split 80/20 |
+| Evaluación por clase | `evaluate_robot_model.py` | Métricas por clase + matriz de confusión |
+| Calibración ToF | `ai_training/tof/tof_calibration.py` | Umbrales y filtro temporal en `tof_model.json`; **calibración sintética**, falta hardware real |
+| Demo integrada | `ai_training/training/robot_camera_tof_demo.py` | Cámara + zapatos + sillas + ToF; **no actúa motores** |
+
+> **Advertencias:** el mAP50 de 0.805 se midió en validación Fashionpedia, no en la cámara del robot. El ToF está calibrado con datos sintéticos. El firmware tiene 2 ToF (frontal/trasero o 2 frontales), mientras la demo espera 3 zonas; la integración física no es plug-and-play. Ver la guía para el contrato de sensores y los criterios de aceptación.
 
 ```powershell
-.\.venv\Scripts\python.exe software\ai_training\training\robot_camera_tof_demo.py --source 0 --chairs
+# Capturar con la cámara real
+.\.venv\Scripts\python.exe software\ai_training\training\capture_camera_frames.py --camera 0
+
+# Anotar y reentrenar
+.\.venv\Scripts\python.exe software\ai_training\training\annotate_camera_frames.py --source work\camera_capture\sesion1
+.\.venv\Scripts\python.exe software\ai_training\training\import_camera_frames.py --source work\camera_capture\sesion1
 ```
+
+Detalle completo en [`ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md`](ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md).
 
 Detalle completo en [`ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md). Los runs y pesos están excluidos de Git por tamaño; se regeneran con los comandos documentados.

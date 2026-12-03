@@ -9,10 +9,12 @@ Esta guía centraliza la operación del entorno de simulación física (Gazebo H
 Para mantener máxima precisión y evitar sobrecarga cognitiva, la documentación está dividida por objetivos:
 
 1. **[Runbook de Diagnóstico y Resolución de Problemas](guia_resolucion_problemas.md)**:
-   *Matriz de solución inmediata: "Si ocurre el error X, ejecuta el comando Y" (Docker socket, rclpy, tensorboard, modelos).*
+   *Matriz de solución inmediata: "Si ocurre el error X, ejecuta el comando Y" (Docker socket, rclpy, tensorboard, modelos, YOLO/ToF).*
 2. **[Guía de Entrenamiento de IA y Reinforcement Learning](guia_entrenamiento_ia.md)**:
    *Flujo de Deep Q-Network con PyTorch + CUDA, entrenamiento online en Gazebo y exportación al ESP32.*
-3. **[Simulador Visual Autónomo para Windows](../tools/simulador_visual_windows.py)**:
+3. **[Guía de Entrenamiento YOLO + ToF](GUIA_ENTRENAMIENTO_YOLO.md)**:
+   *Dataset, entrenamiento, evaluación sin sesgos, calibración ToF y fusión cámara + YOLO + ToF.*
+4. **[Simulador Visual Autónomo para Windows](../tools/simulador_visual_windows.py)**:
    *Script nativo en Python (sin Docker ni WSL) para validar evasión ToF y frenado en Windows.*
 
 ---

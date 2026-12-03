@@ -10,6 +10,8 @@ from pathlib import Path
 import cv2
 from ultralytics import YOLO
 
+from image_utils import imread, imwrite
+
 ROOT = Path(__file__).resolve().parents[3]
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -34,7 +36,7 @@ def main() -> int:
     shoe_total = shoe_hits = chair_total = chair_hits = 0
     for image_path in sorted(p for p in (ROOT / "FOTOS").iterdir() if p.suffix.lower() in IMAGE_SUFFIXES):
         is_shoe = image_path.name.lower().startswith(("zapat", "shoe"))
-        image = cv2.imread(str(image_path))
+        image = imread(image_path)
         if image is None:
             continue
         result = model.predict(image, imgsz=args.imgsz, conf=args.conf, verbose=False)[0]
@@ -54,7 +56,7 @@ def main() -> int:
                 cv2.putText(image, f"silla {float(box.conf[0]):.2f}", (x1, max(18, y1 - 6)),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 165, 255), 2)
         name = image_path.stem.replace(" ", "_")
-        cv2.imwrite(str(args.out / f"{name}_annotated.jpg"), image)
+        imwrite(args.out / f"{name}_annotated.jpg", image)
         if is_shoe:
             shoe_total += 1
             shoe_hits += int(bool(shoe_boxes))

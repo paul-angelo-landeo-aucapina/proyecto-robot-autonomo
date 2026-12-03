@@ -42,8 +42,12 @@ El proyecto consiste en el diseño, desarrollo e integración de una plataforma 
 
 Se incorporó documentación y código para el entrenamiento YOLO de zapatos y la calibración de obstáculos con ToF:
 
-- [`software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](../software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md): comandos, dataset, métricas y limitaciones.
+- [`software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](../software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md): comandos, dataset, métricas, sesgos, calibración ToF y contrato de integración.
 - [`software/ai_training/docs/REPORTE_ENTRENAMIENTO_2026-12-02.md`](../software/ai_training/docs/REPORTE_ENTRENAMIENTO_2026-12-02.md): reporte de la corrida ejecutada.
+- [`software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md`](../software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md): captura, anotación y reentrenamiento con la cámara real.
 - [`dataset_shoes/README.md`](../dataset_shoes/README.md): procedencia y regeneración del dataset (incluye `FOTOS/`).
-- [`software/ai_training/tof/README.md`](../software/ai_training/tof/README.md): calibración ToF real/sintética y seguridad.
-- [`software/ai_training/training/robot_camera_tof_demo.py`](../software/ai_training/training/robot_camera_tof_demo.py): demo cámara + zapatos + sillas + ToF.
+- [`FOTOS/README.md`](../FOTOS/README.md): estado del material crudo y qué archivos están integrados.
+- [`software/ai_training/tof/README.md`](../software/ai_training/tof/README.md): calibración ToF real/sintética, contrato de datos y seguridad.
+- [`software/ai_training/training/robot_camera_tof_demo.py`](../software/ai_training/training/robot_camera_tof_demo.py): demo cámara + zapatos + sillas + ToF; no actúa motores.
+
+> El mAP del detector se mide en Fashionpedia, no en la cámara del robot. El ToF está calibrado con datos sintéticos. La demo espera 3 zonas ToF y el firmware actual expone 2; la integración física no es plug-and-play.

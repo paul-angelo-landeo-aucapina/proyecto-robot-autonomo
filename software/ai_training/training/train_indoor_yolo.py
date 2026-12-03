@@ -29,6 +29,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--patience", type=int, default=8)
     parser.add_argument("--lr0", type=float, default=0.001)
     parser.add_argument("--freeze", type=int, default=10, help="Number of backbone layers to freeze (0 = fine-tune all)")
+    parser.add_argument("--cls-pw", type=float, default=0.0, help="Class-imbalance weighting power [0..1]")
+    parser.add_argument("--cache", default="", help="Ultralytics cache mode, e.g. ram or disk")
     parser.add_argument("--validate-only", action="store_true", help="Validate dataset and environment without training")
     return parser.parse_args()
 
@@ -148,6 +150,8 @@ def main() -> int:
             lr0=args.lr0,
             patience=args.patience,
             freeze=args.freeze,
+            cls_pw=args.cls_pw,
+            cache=args.cache or False,
             hsv_h=0.015,
             hsv_s=0.4,
             hsv_v=0.4,

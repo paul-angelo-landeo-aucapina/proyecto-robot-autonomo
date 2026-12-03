@@ -1,0 +1,23 @@
+{
+  "classes": {
+    "0": "person",
+    "1": "shoe",
+    "2": "backpack",
+    "3": "chair"
+  },
+  "train_images": 1091,
+  "val_images": 309,
+  "train_instances": {
+    "person": 985,
+    "shoe": 696,
+    "backpack": 334,
+    "chair": 401
+  },
+  "val_instances": {
+    "person": 357,
+    "shoe": 148,
+    "backpack": 41,
+    "chair": 147
+  },
+  "notes": "Fashionpedia + FOTOS + COCO 2017. dataset_indoor auto-labels are intentionally NOT used."
+}

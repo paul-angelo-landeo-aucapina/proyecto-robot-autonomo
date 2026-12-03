@@ -1,0 +1,31 @@
+{
+  "dataset": "D:\\proyecto-robot-autonomo\\proyecto-robot-autonomo\\dataset_robot",
+  "splits": {
+    "train": {
+      "images": 1091,
+      "corrupt": 0,
+      "empty_labels": 64,
+      "tiny_boxes": 33,
+      "instances": {
+        "chair": 401,
+        "person": 985,
+        "backpack": 334,
+        "shoe": 696
+      }
+    },
+    "val": {
+      "images": 309,
+      "corrupt": 0,
+      "empty_labels": 9,
+      "tiny_boxes": 8,
+      "instances": {
+        "person": 357,
+        "chair": 147,
+        "backpack": 41,
+        "shoe": 148
+      }
+    }
+  },
+  "errors": [],
+  "duplicate_hashes": []
+}

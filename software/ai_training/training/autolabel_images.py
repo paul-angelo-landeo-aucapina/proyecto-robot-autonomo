@@ -12,6 +12,8 @@ from pathlib import Path
 import cv2
 from ultralytics import YOLO
 
+from image_utils import imread
+
 ROOT = Path(__file__).resolve().parents[3]
 COCO_TO_LOCAL = {0: 0, 24: 1, 28: 2, 39: 3, 56: 4, 57: 5, 58: 6, 59: 7, 60: 8, 62: 9, 63: 10}
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
@@ -47,7 +49,7 @@ def main() -> int:
     accepted = skipped = 0
     counts = [0] * len(COCO_TO_LOCAL)
     for index, image_path in enumerate(files, 1):
-        frame = cv2.imread(str(image_path))
+        frame = imread(image_path)
         if frame is None:
             print(f"[SKIP ilegible] {image_path}")
             skipped += 1

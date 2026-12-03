@@ -15,6 +15,8 @@ from pathlib import Path
 
 import cv2
 
+from image_utils import imread, imwrite
+
 ROOT = Path(__file__).resolve().parents[3]
 FOTOS = ROOT / "FOTOS"
 DATASET = ROOT / "dataset_shoes"
@@ -59,7 +61,7 @@ def main() -> int:
             print(f"[SKIP duplicada] {name}")
             skipped += 1
             continue
-        image = cv2.imread(str(source))
+        image = imread(source)
         if image is None:
             print(f"[SKIP ilegible] {name}")
             skipped += 1
@@ -81,7 +83,7 @@ def main() -> int:
                 cv2.rectangle(image, (x1, y1), (x2, y2), (0, 220, 0), 2)
                 box_count += 1
             stem = safe_stem(name)
-            cv2.imwrite(str(preview / f"{stem}.jpg"), image)
+            imwrite(preview / f"{stem}.jpg", image)
             added_shoes += 1
             print(f"[SHOE] {name}: {len(rows)} cajas")
         else:
