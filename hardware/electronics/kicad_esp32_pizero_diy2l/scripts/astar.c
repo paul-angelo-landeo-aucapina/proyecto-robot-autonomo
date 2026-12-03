@@ -11,6 +11,8 @@ static void hpush(float f, float g, int32_t s){
 static HN hpop(void){ HN top=heap[0]; HN last=heap[--hn]; int i=0;
   while(1){int c=2*i+1; if(c>=hn)break; if(c+1<hn&&heap[c+1].f<heap[c].f)c++; if(heap[c].f>=last.f)break; heap[i]=heap[c]; i=c;}
   if(hn>0)heap[i]=last; return top; }
+static float gbias=0.0f;
+void set_bias(float b){ gbias=b; }
 static const int DX[8]={1,1,0,-1,-1,-1,0,1}, DY[8]={0,1,1,1,0,-1,-1,-1};
 // returns number of path points written to out (l,x,y triples), or -1 if no path
 int route(int nx,int ny,const uint8_t*blocked,const float*softc,const float*vsoft,const uint8_t*viaok,const uint8_t*target,
@@ -37,6 +39,7 @@ int route(int nx,int ny,const uint8_t*blocked,const float*softc,const float*vsof
       if(DX[nd]&&DY[nd]){ if(blocked[l*plane+(long)y*nx+xx]||blocked[l*plane+(long)yy*nx+x])continue; }
       float step=((DX[nd]&&DY[nd])?1.41421356f:1.0f)*mul;
       step+=softc[l*plane+(long)yy*nx+xx];
+      if(gbias>0.0f){ if(l==0&&DX[nd]&&!DY[nd])step+=gbias; if(l==1&&DY[nd]&&!DX[nd])step+=gbias; }
       if(d!=8&&nd!=d)step+=bend;
       float ng=g+step; long ns2=SID(l,xx,yy,nd);
       if(ng<dist[ns2]){dist[ns2]=ng;par[ns2]=(int32_t)s;

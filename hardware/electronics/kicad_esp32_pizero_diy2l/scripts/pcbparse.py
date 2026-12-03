@@ -3,15 +3,10 @@ import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sexp
 from sexp import find, find1
+from diy_rules import HI, MID, min_width  # noqa: F401  (single source of truth; re-exported for the audits)
 
 NAME = 'ajv_esp32_pizero_diy2l'
-HI = {'/VBAT_RAW', '/VBAT_SW', '/VM', '/VIN_BUCK', '/PGND', '/SW_GND'}
-MID = {'+3V3', '+5V', '/MOT_AO1', '/MOT_AO2', '/MOT_BO1', '/MOT_BO2'}
 MODULES = {'U1', 'U2', 'U3', 'U4', 'U6'}
-
-
-def min_width(net):
-    return 1.5 if net in HI else (1.2 if net in MID else 0.8)
 
 
 def rot(x, y, a):
@@ -24,7 +19,7 @@ def court_bbox(fp):
     for g in fp:
         if isinstance(g, list) and g and g[0] in ('fp_rect', 'fp_line', 'fp_poly', 'fp_circle'):
             ly = find1(g, 'layer')
-            if ly and ly[1] == 'F.CrtYd':
+            if ly and ly[1] in ('F.CrtYd', 'B.CrtYd'):
                 for k in ('start', 'end', 'center'):
                     s = find1(g, k)
                     if s: xs.append(float(s[1])); ys.append(float(s[2]))
@@ -46,11 +41,14 @@ class Board:
         self.fps, self.pads, self.segs, self.vias, self.zones = {}, [], [], [], []
         for fp in find(self.t, 'footprint'):
             at = find1(fp, 'at'); fx, fy = float(at[1]), float(at[2]); a = int(float(at[3])) if len(at) > 3 else 0
+            fp_ly = find1(fp, 'layer')
+            side = 'B' if (fp_ly and str(fp_ly[1]) == 'B.Cu') else 'F'
+            solder = 'F' if side == 'B' else 'B'
             ref = [p for p in find(fp, 'property') if p[1] == 'Reference'][0][2]
             bb = court_bbox(fp)
             pts = [rot(x, y, a) for x in bb[:2] for y in bb[2:]]
             court = (fx + min(p[0] for p in pts), fx + max(p[0] for p in pts), fy + min(p[1] for p in pts), fy + max(p[1] for p in pts))
-            self.fps[ref] = {'name': fp[1], 'x': fx, 'y': fy, 'rot': a, 'court': court}
+            self.fps[ref] = {'name': fp[1], 'x': fx, 'y': fy, 'rot': a, 'court': court, 'side': side}
             for p in find(fp, 'pad'):
                 pa = find1(p, 'at'); sz = find1(p, 'size'); dr = find1(p, 'drill')
                 dx, dy = rot(float(pa[1]), float(pa[2]), a)
@@ -59,7 +57,8 @@ class Board:
                 lay = find1(p, 'layers')[1:]
                 self.pads.append({'ref': ref, 'pin': p[1], 'type': p[2], 'shape': p[3], 'x': fx + dx, 'y': fy + dy,
                                   'w': w, 'h': h, 'ww': ww, 'hh': hh, 'drill': float(dr[1]) if dr and len(dr) > 1 else 0.0,
-                                  'layers': [str(x) for x in lay], 'net': (find1(p, 'net') or ['', ''])[1], 'fp': fp[1]})
+                                  'layers': [str(x) for x in lay], 'net': (find1(p, 'net') or ['', ''])[1], 'fp': fp[1],
+                                  'side': side, 'solder': solder})
         for s in find(self.t, 'segment'):
             st = find1(s, 'start'); en = find1(s, 'end')
             self.segs.append({'a': (float(st[1]), float(st[2])), 'b': (float(en[1]), float(en[2])), 'w': float(find1(s, 'width')[1]),
@@ -115,7 +114,11 @@ class Report:
     def chk(self, ok, name, obs):
         self.res.append(bool(ok)); print(f"[{'PASS' if ok else 'FAIL'}] {name}: {obs}")
 
+    def advisory(self, ok, name, obs):
+        """informational line, printed as [ADVISORY] (met) / [ADVISORY-NOT-MET]; never counted as a failure"""
+        print(f"[{'ADVISORY' if ok else 'ADVISORY-NOT-MET'}] {name}: {obs}")
+
     def done(self):
         f = self.res.count(False)
-        print(f'{len(self.res)} checks, {f} failures')
+        print(f'{len(self.res)} checks, {f} failures (ADVISORY lines are not counted)')
         return 1 if f else 0

@@ -10,23 +10,26 @@ from gen_lib import OUT, NAME
 G = 0.254
 X0, Y0, W, L = P.X0, P.Y0, P.W, P.L
 NX, NY = int(W / G) + 1, int(L / G) + 1
-CLR, EPS = 0.6, 0.02
-VIA_D, VIA_DR = 2.2, 0.9
-WCLS = [0.8, 1.2, 1.5, 2.2]            # last = via class
-HI = {'/VBAT_RAW', '/VBAT_SW', '/VM', '/VIN_BUCK', '/PGND', '/SW_GND'}
-MID = {'+3V3', '+5V', '/MOT_AO1', '/MOT_AO2', '/MOT_BO1', '/MOT_BO2'}
+import diy_rules as DR
+from diy_rules import CLR, EPS, VIA_D, VIA_DR, WCLS, HI, MID, SIG_W   # WCLS = [SIG_W, MID_W, HI_W, VIA_D]; last = via class
 F_CU, B_CU = 0, 1
 lib = ctypes.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), '_astar.so'))
+lib.set_bias.argtypes = [ctypes.c_float]
+lib.set_bias(float(os.environ.get('LAYER_BIAS', '0')))
+HG = float(os.environ.get('PF_HG', '0.5'))
+FULL_EVERY = int(os.environ.get('PF_FULL', '0'))
 lib.route.restype = ctypes.c_int
 u8p = ctypes.POINTER(ctypes.c_uint8)
 
 
 def net_width(n):
-    return 1.5 if n in HI else (1.2 if n in MID else 0.8)
+    return DR.min_width(n)
 
 
 def wcls(w):
-    return WCLS.index(w)
+    for i, c in enumerate(WCLS):
+        if math.isclose(w, c, rel_tol=1e-6, abs_tol=1e-6): return i
+    raise ValueError(f'width {w} is not a router width class {WCLS} (profile {DR.PROFILE})')
 
 
 def rotp(x, y, a):
@@ -39,6 +42,9 @@ def parse_board(path):
     for fp in find(t, 'footprint'):
         name = fp[1]
         at = find1(fp, 'at'); fx, fy = float(at[1]), float(at[2]); a = int(float(at[3])) if len(at) > 3 else 0
+        fp_ly = find1(fp, 'layer')
+        side = 'B' if (fp_ly and str(fp_ly[1]) == 'B.Cu') else 'F'
+        solder = F_CU if side == 'B' else B_CU
         ref = [p for p in find(fp, 'property') if p[1] == 'Reference'][0][2]
         if 'MountingHole' in name:
             holes.append((fx, fy)); continue
@@ -58,10 +64,17 @@ def parse_board(path):
             w, h = float(sz[1]), float(sz[2])
             ww, hh = (w, h) if a in (0, 180) else (h, w)
             net = (find1(p, 'net') or ['', ''])[1]
-            pads.append({'ref': ref, 'pin': p[1], 'x': fx + dx, 'y': fy + dy, 'hw': ww / 2, 'hh': hh / 2, 'net': net})
+            pads.append({'ref': ref, 'pin': p[1], 'x': fx + dx, 'y': fy + dy, 'hw': ww / 2, 'hh': hh / 2,
+                         'net': net, 'side': side, 'solder': solder})
         if ref in MODS_:
             houses += strips(modpts)
-        else:
+        if ref == 'U6':
+            # Face-down Pi: HDMI / micro-USB / PWR connectors hang under the Pi on the +Y local side (official drawing: 12.4, 41.4, 54 mm
+            # from the SD end, mirrored): keep wire-vias away from those strips
+            for (lx0, lx1) in ((16.1, 24.1), (-12.4, -5.4), (-25.5, -17.5)):
+                pts = [rotp(x, y, a) for x in (lx0, lx1) for y in (8.5, 15.5)]
+                houses.append(('rect', fx + min(q[0] for q in pts), fx + max(q[0] for q in pts), fy + min(q[1] for q in pts), fy + max(q[1] for q in pts)))
+        elif ref not in MODS_:
             houses.append(('rect', fx + r[0], fx + r[1], fy + r[2], fy + r[3]))
     parse_board.npth = npth
     return pads, courts, holes, houses
@@ -89,7 +102,7 @@ def strips(pts):
     return out
 
 
-MODS_ = {'U1', 'U2', 'U3', 'U4', 'U6'}
+MODS_ = {'U1', 'U2', 'U3', 'U4', 'U6', 'J5', 'J6'}
 
 
 class Router:
@@ -140,21 +153,23 @@ class Router:
         own = np.zeros((4, 2, NY, NX), dtype=np.int16)
         # board edge
         for c, w in enumerate(WCLS):
-            m = 1.0 + w / 2 + EPS
+            m = DR.EDGE + w / 2 + EPS
             ex = (self.ax - X0 < m) | (X0 + W - self.ax < m)
             ey = (self.ay - Y0 < m) | (Y0 + L - self.ay < m)
             own[c, :, :, ex] = -1; own[c, :, ey, :] = -1
-        # pads
+        # pads (solder side owns net; opposite side blocked to protect plastic housings)
         for p in self.pads:
             k = self.nid[p['net']]
             r = (p['x'] - p['hw'], p['x'] + p['hw'], p['y'] - p['hh'], p['y'] + p['hh'])
+            solder_l = p['solder']
+            other_l = F_CU if solder_l == B_CU else B_CU
             for c, w in enumerate(WCLS):
                 R = CLR + w / 2 + EPS
-                self.stamp(own, c, [B_CU], self.d_rect(r), r, R, k)
-                self.stamp(own, c, [F_CU], self.d_rect(r), r, R, -1)
+                self.stamp(own, c, [solder_l], self.d_rect(r), r, R, k)
+                self.stamp(own, c, [other_l], self.d_rect(r), r, R, -1)
         for (hx, hy, hr) in parse_board.npth:
             for c, w in enumerate(WCLS):
-                R = hr + 0.6 + w / 2 + EPS
+                R = hr + DR.NPTH_CLR + w / 2 + EPS
                 self.stamp(own, c, [F_CU, B_CU], lambda xs, ys, hx=hx, hy=hy: np.hypot(xs - hx, ys - hy), (hx, hx, hy, hy), R, -1)
         # hole keepouts (r=3) and antenna rects
         for (hx, hy) in self.holes:
@@ -167,9 +182,9 @@ class Router:
                 R = w / 2 + 0.05
                 self.stamp(own, c, [F_CU, B_CU], self.d_rect(r), r, R, -1)
         self.own0 = own
-        # via placement: >= 1.5 mm outside soldered plastic housings (R/C/D/J/NT/F courtyards, module header strips, M2.5 collars)
+        # via placement: >= VIA_HOUSE_R (profile value) outside soldered plastic housings (R/C/D/J/NT/F courtyards, module header strips, M2.5 collars)
         va = np.ones((NY, NX), dtype=bool)
-        R = 1.55
+        R = DR.VIA_HOUSE_R
         for h in self.houses:
             if h[0] == 'rect':
                 x0, x1, y0, y1 = h[1:]
@@ -391,7 +406,7 @@ class Router:
 
 
     # ---------- PathFinder negotiated congestion ----------
-    def pf_connect(self, net, tw, start, cells, tbox, T, Sk, hist, pres, via_cost, bend, fmult, max_exp=6_000_000, hard_foreign=False, tgt_mask=None):
+    def pf_connect(self, net, tw, start, cells, tbox, T, Sk, hist, pres, via_cost, bend, fmult, max_exp=6_000_000, hard_foreign=False, tgt_mask=None, start_layer=B_CU):
         k = self.nid[net]; c = wcls(tw)
         blk = np.empty((2, NY, NX), dtype=np.uint8); softc = np.zeros((2, NY, NX), dtype=np.float32)
         for l in (0, 1):
@@ -412,15 +427,15 @@ class Router:
         out = (ctypes.c_int * (3 * 200000))()
         n = lib.route(NX, NY, blk.ctypes.data_as(u8p), softc.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
                       (vsoft * np.ones((NY, NX), dtype=np.float32)).astype(np.float32).ctypes.data_as(ctypes.POINTER(ctypes.c_float)), via_h.astype(np.uint8).ctypes.data_as(u8p),
-                      tgt.ctypes.data_as(u8p), sx, sy, B_CU, ctypes.c_float(via_cost), ctypes.c_float(bend), ctypes.c_float(fmult),
+                      tgt.ctypes.data_as(u8p), sx, sy, start_layer, ctypes.c_float(via_cost), ctypes.c_float(bend), ctypes.c_float(fmult),
                       tbox[0], tbox[1], tbox[2], tbox[3], out, 200000, max_exp)
         if n < 0: return None
         return [(out[3 * i], out[3 * i + 1], out[3 * i + 2]) for i in range(n)]
 
-    def pf_route_net(self, net, T, S, hist, pres, via_cost, bend, fmult):
+    def pf_route_net(self, net, T, S, hist, pres, via_cost, bend, fmult, hard=False):
         pads = self.nets[net]; tw = net_width(net); k = self.nid[net]
         it = {'seg': [], 'via': []}; cells_ = set()
-        tree_pads = [pads[0]]; tree = {(B_CU,) + self.cell(pads[0]['x'], pads[0]['y'])}
+        tree_pads = [pads[0]]; tree = {(pads[0]['solder'],) + self.cell(pads[0]['x'], pads[0]['y'])}
         rest = list(pads[1:])
         Sk = np.zeros_like(self.own0, dtype=np.int8)
         while rest:
@@ -428,7 +443,7 @@ class Router:
             p = rest.pop(0)
             cl = list(tree)
             xs = [c[1] for c in cl]; ys = [c[2] for c in cl]
-            path = self.pf_connect(net, tw, (p['x'], p['y']), cl, (min(xs), max(xs), min(ys), max(ys)), T, S[net], hist, pres, via_cost, bend, fmult)
+            path = self.pf_connect(net, tw, (p['x'], p['y']), cl, (min(xs), max(xs), min(ys), max(ys)), T, S[net], hist, pres, via_cost, bend, fmult, hard_foreign=hard, start_layer=p['solder'])
             if path is None: return None
             segs, vias = self.path_items(path)
             for (l, a, b) in segs:
@@ -437,7 +452,7 @@ class Router:
                 it['seg'].append((net, tw, l, A, B))
             for (vx, vy) in vias:
                 tree.add((0, vx, vy)); tree.add((1, vx, vy)); it['via'].append((net, (X0 + vx * G, Y0 + vy * G)))
-            tree_pads.append(p); tree.add((B_CU,) + self.cell(p['x'], p['y']))
+            tree_pads.append(p); tree.add((p['solder'],) + self.cell(p['x'], p['y']))
         return it
 
     def stamp_net(self, net, it):
@@ -455,6 +470,52 @@ class Router:
         for (n, P_) in it['via']:
             x, y = self.cell(*P_); vm[:, y, x] = True
         return m, vm
+
+
+    def conflict_nets(self, routed, T, S):
+        out = []
+        for net, it in routed.items():
+            c = wcls(net_width(net)); m, vm = self.centre_mask(net, it); bad = False
+            for l in (0, 1):
+                if (m[l] & ((T[c, l] - S[net][c, l]) > 0)).any(): bad = True
+                if (vm[l] & ((T[3, l] - S[net][3, l]) > 0)).any(): bad = True
+            if bad: out.append(net)
+        return out
+
+    def blockers_of(self, net, it, routed, S):
+        c = wcls(net_width(net)); m, vm = self.centre_mask(net, it); out = []
+        for n2 in routed:
+            if n2 == net: continue
+            if any((m[l] & (S[n2][c, l] > 0)).any() or (vm[l] & (S[n2][3, l] > 0)).any() for l in (0, 1)): out.append(n2)
+        return out
+
+    def repair(self, routed, T, S, hist, order, tlimit, via_cost, bend, fmult):
+        import random
+        t0 = time.time(); rng = random.Random(7); R = set(self.conflict_nets(routed, T, S)); rnd = 0
+        pos = {n: i for i, n in enumerate(order)}
+        while R and time.time() - t0 < tlimit:
+            rnd += 1
+            for net in R:
+                if net in routed: T -= S[net]; S[net][:] = 0; routed.pop(net)
+            seq = sorted(R, key=lambda n: pos.get(n, 0)) if rnd == 1 else rng.sample(sorted(R), len(R))
+            failed = []
+            for net in seq:
+                it = self.pf_route_net(net, T, S, hist, 0.0, via_cost, bend, fmult, hard=True)
+                if it is None: failed.append(net); continue
+                routed[net] = it; S[net] = self.stamp_net(net, it); T += S[net]
+            print(f'  repair round {rnd} t={time.time()-t0:.0f}s ripped={len(R)} failed={sorted(failed)}', flush=True)
+            if not failed: break
+            grow = set()
+            for net in failed:
+                it = self.pf_route_net(net, T, S, hist, 40.0, via_cost, bend, fmult)
+                if it is None: continue
+                bl = self.blockers_of(net, it, routed, S)
+                rng.shuffle(bl); grow |= set(bl[:2])
+            R = set(failed) | grow
+        # whatever failed hard gets a soft route so the output is complete (still flagged by DRC/bad list)
+        for net in [n for n in order if n not in routed and len(self.nets[n]) >= 2]:
+            it = self.pf_route_net(net, T, S, hist, 40.0, via_cost, bend, fmult)
+            if it is not None: routed[net] = it; S[net] = self.stamp_net(net, it); T += S[net]
 
     def pathfinder(self, order, tlimit, via_cost=12.0, bend=1.5, fmult=1.15, verbose=True):
         t0 = time.time()
@@ -480,15 +541,20 @@ class Router:
                 for l in (0, 1):
                     foreign = (T[c, l] - S[net][c, l]) > 0
                     hit = m[l] & foreign
-                    if hit.any(): bad = True; hist[l][hit] += 4.0
+                    if hit.any(): bad = True; hist[l][hit] += 4.0 + HG * it_n
                     fv = (T[3, l] - S[net][3, l]) > 0
                     hv = vm[l] & fv
-                    if hv.any(): bad = True; hist[l][hv] += 4.0
+                    if hv.any(): bad = True; hist[l][hv] += 4.0 + HG * it_n
                 if bad: confl.append(net)
             nv = sum(len(it['via']) for it in routed.values())
             if verbose: print(f'  pf iter {it_n} t={time.time()-t0:.0f}s conflicts={len(confl)} unroutable={sorted(unroutable)} vias={nv}', flush=True)
             if not confl and not unroutable: break
             todo = [n for n in order if n in confl or n in unroutable]
+            if FULL_EVERY and it_n % FULL_EVERY == 0: todo = list(order)
+        rep = float(os.environ.get('PF_REPAIR', '120'))   # validated default (profile A winner); PF_REPAIR=0 disables
+        if rep > 0 and (confl or unroutable):
+            self.repair(routed, T, S, hist, order, rep, via_cost, bend, fmult)
+            confl = self.conflict_nets(routed, T, S); unroutable = set(n for n in order if n not in routed and len(self.nets[n]) >= 2)
         items = {'seg': [], 'via': []}
         for net, it in routed.items():
             items['seg'] += it['seg']; items['via'] += it['via']
@@ -497,11 +563,30 @@ class Router:
         return own, items, bad_nets, routed
 
     # ---------- DGND: two-layer connectivity (B.Cu + F.Cu pours, wire-via bridges) ----------
-    def dgnd_fix(self, routed, net='/DGND', tlimit=60, stitch=3):
+    def dgnd_fix(self, routed, net='/DGND', tlimit=120, stitch=3):
         t0 = time.time(); k = self.nid[net]; pads = self.nets[net]
         if net not in routed: routed[net] = {'seg': [], 'via': []}
         lab = np.zeros((2, NY, NX), dtype=np.int32)
-        added = 0
+        # Pre-stitch largest overlapping F_CU <-> B_CU regions so F.Cu bridges can connect isolated B_CU pockets
+        for _st_round in range(1):
+            T0 = np.zeros((4, 2, NY, NX), dtype=np.int8); Sk0 = self.stamp_net(net, routed[net])
+            for n, itm in routed.items(): T0 += self.stamp_net(n, itm)
+            free0 = np.zeros((2, NY, NX), dtype=np.uint8)
+            for l in (0, 1): free0[l] = ((self.own0[0, l] == 0) | (self.own0[0, l] == k)) & ((T0[0, l] - Sk0[0, l]) <= 0)
+            vl0 = np.zeros((NY, NX), dtype=np.uint8)
+            lib.label2(NX, NY, free0.ctypes.data_as(u8p), vl0.ctypes.data_as(u8p), lab.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)))
+            bc = np.bincount(lab[B_CU].ravel()); bc[0] = 0; m0 = int(bc.argmax())
+            vh0 = (self.viaok0 & ((self.own0[3, 0] == 0) | (self.own0[3, 0] == k)) & ((self.own0[3, 1] == 0) | (self.own0[3, 1] == k))
+                   & ((T0[3, 0] - Sk0[3, 0]) <= 0) & ((T0[3, 1] - Sk0[3, 1]) <= 0) & (lab[B_CU] == m0) & (lab[F_CU] > 0))
+            fls = sorted([(int((lab[F_CU] == fl).sum()), int(fl)) for fl in np.unique(lab[F_CU][vh0]) if fl > 0], reverse=True)
+            for _, fl in fls[:5]:
+                ys, xs = np.where(vh0 & (lab[F_CU] == fl))
+                if not len(xs): continue
+                cx, cy = int(xs.mean()), int(ys.mean())
+                bi = int(np.argmin((xs - cx)**2 + (ys - cy)**2))
+                px, py = X0 + int(xs[bi]) * G, Y0 + int(ys[bi]) * G
+                if any(math.hypot(px - v[1][0], py - v[1][1]) < round(VIA_D + CLR, 6) for itm in routed.values() for v in itm['via']): continue
+                routed[net]['via'].append((net, (px, py)))
         for it in range(80):
             T = np.zeros((4, 2, NY, NX), dtype=np.int8); Sk = None
             for n, itm in routed.items():
@@ -511,26 +596,138 @@ class Router:
             free = np.zeros((2, NY, NX), dtype=np.uint8)
             for l in (0, 1):
                 free[l] = ((self.own0[0, l] == 0) | (self.own0[0, l] == k)) & (((T[0, l] - Sk[0, l]) <= 0))
-            vl = (self.viaok0 & ((self.own0[3, 0] == 0) | (self.own0[3, 0] == k)) & ((self.own0[3, 1] == 0) | (self.own0[3, 1] == k))
-                  & ((T[3, 0] - Sk[3, 0]) <= 0) & ((T[3, 1] - Sk[3, 1]) <= 0)).astype(np.uint8)
+            # Use ONLY actually-placed /DGND wire-vias as F<->B bridges (never phantom empty cells!)
+            vl = np.zeros((NY, NX), dtype=np.uint8)
+            for (_, vp) in routed[net]['via']:
+                vx, vy = self.cell(*vp)
+                if 0 <= vx < NX and 0 <= vy < NY:
+                    vl[vy, vx] = 1
             lib.label2(NX, NY, free.ctypes.data_as(u8p), vl.ctypes.data_as(u8p), lab.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)))
-            comp = [(p, lab[B_CU, self.cell(p['x'], p['y'])[1], self.cell(p['x'], p['y'])[0]]) for p in pads]
-            cnt = {}
-            for p, l in comp: cnt[l] = cnt.get(l, 0) + 1
-            main = max(cnt, key=cnt.get)
-            bad = [p for p, l in comp if l != main]
+            b_counts = np.bincount(lab[B_CU].ravel())
+            b_counts[0] = 0
+            main = int(b_counts.argmax())
+            # Only B_CU pour connects pads automatically; F_CU-solder pads (DGND_F has connect_pads=no) need explicit F.Cu track -> via into B_CU main pour
+            # Include existing /DGND vias in T-Sk check? No: pass Sk_via_zero so new /DGND vias never land on top of existing /DGND vias (hole_to_hole >= VIA_D + CLR)!
+            Sk_nv = Sk.copy(); Sk_nv[3] = 0
+            b_comp = [(p, lab[B_CU, self.cell(p['x'], p['y'])[1], self.cell(p['x'], p['y'])[0]]) for p in pads if p['solder'] == B_CU]
+            bad = [p for p, l in b_comp if l != main]
+            # Check explicit F_CU-solder pads reach B_CU main via explicit /DGND segments+vias
+            f_pads = [p for p in pads if p['solder'] == F_CU]
+            if f_pads:
+                exp_vias = {(self.cell(*vp)) for (_, vp) in routed[net]['via']}
+                adj = {}
+                for (_, _, sl, A, B) in routed[net]['seg']:
+                    ca, cb = (sl,) + self.cell(*A), (sl,) + self.cell(*B)
+                    adj.setdefault(ca, set()).add(cb); adj.setdefault(cb, set()).add(ca)
+                for (vx, vy) in exp_vias:
+                    adj.setdefault((0, vx, vy), set()).add((1, vx, vy)); adj.setdefault((1, vx, vy), set()).add((0, vx, vy))
+                for fp in f_pads:
+                    start_c = (F_CU,) + self.cell(fp['x'], fp['y'])
+                    seen, stack, reached = {start_c}, [start_c], False
+                    while stack:
+                        cur = stack.pop()
+                        if cur[0] == B_CU and lab[B_CU, cur[2], cur[1]] == main:
+                            reached = True; break
+                        for nxt in adj.get(cur, ()):
+                            if nxt not in seen: seen.add(nxt); stack.append(nxt)
+                    if not reached:
+                        bad.append(fp)
             if not bad: return True, 0, lab, main
             if time.time() - t0 > tlimit: return False, len(bad), lab, main
-            p = bad[0]
-            tgt = (lab == main).astype(np.uint8)
-            path = self.pf_connect(net, 0.8, (p['x'], p['y']), None, (0, 0, 0, 0), T, Sk, np.zeros((2, NY, NX), dtype=np.float32), 0, 8.0, 1.5, 1.1,
-                                   hard_foreign=True, tgt_mask=tgt)
-            if path is None: return False, len(bad), lab, main
-            segs, vias = self.path_items(path)
-            for (l, a, b) in segs:
-                routed[net]['seg'].append((net, 0.8, l, (X0 + a[0] * G, Y0 + a[1] * G), (X0 + b[0] * G, Y0 + b[1] * G)))
-            for (vx, vy) in vias:
-                routed[net]['via'].append((net, (X0 + vx * G, Y0 + vy * G)))
+            progressed = False
+            for p in bad:
+                if p['solder'] == F_CU:
+                    tgt = np.zeros_like(lab, dtype=np.uint8)
+                    tgt[B_CU] = (lab[B_CU] == main).astype(np.uint8)
+                else:
+                    tgt = (lab == main).astype(np.uint8)
+                path = self.pf_connect(net, SIG_W, (p['x'], p['y']), None, (0, 0, 0, 0), T, Sk_nv, np.zeros((2, NY, NX), dtype=np.float32), 0, 8.0, 1.5, 1.1,
+                                       hard_foreign=True, tgt_mask=tgt, start_layer=p['solder'])
+                if path is None:
+                    continue
+                segs, vias = self.path_items(path)
+                for (l, a, b) in segs:
+                    routed[net]['seg'].append((net, SIG_W, l, (X0 + a[0] * G, Y0 + a[1] * G), (X0 + b[0] * G, Y0 + b[1] * G)))
+                for (vx, vy) in vias:
+                    routed[net]['via'].append((net, (X0 + vx * G, Y0 + vy * G)))
+                progressed = True
+                break
+            if not progressed:
+                # Rescue trapped DGND pads: try smallest-victim pads first; re-route displaced nets via mini pathfinder if needed
+                rescued = False
+                cands = []
+                for p in bad:
+                    if p['solder'] == F_CU:
+                        tgt = np.zeros_like(lab, dtype=np.uint8)
+                        tgt[B_CU] = (lab[B_CU] == main).astype(np.uint8)
+                    else:
+                        tgt = (lab == main).astype(np.uint8)
+                    spath = self.pf_connect(net, SIG_W, (p['x'], p['y']), None, (0, 0, 0, 0), T, Sk_nv, np.zeros((2, NY, NX), dtype=np.float32), 25.0, 8.0, 1.5, 1.1,
+                                            hard_foreign=False, tgt_mask=tgt, start_layer=p['solder'])
+                    if spath is None:
+                        continue
+                    vs = self.victims(spath, SIG_W, {nn: itm for nn, itm in routed.items() if nn != net}, net)
+                    if vs and len(vs) <= 8:
+                        cands.append((len(vs), len(spath), p, tgt, vs))
+                cands.sort(key=lambda x: (x[0], x[1]))
+                for _, _, p, tgt, vs in cands[:8]:
+                    if time.time() - t0 > tlimit:
+                        break
+                    saved = {v: routed.pop(v) for v in vs}
+                    T2 = np.zeros((4, 2, NY, NX), dtype=np.int8); Sk2 = np.zeros_like(T2)
+                    for nn, itm in routed.items():
+                        s2 = self.stamp_net(nn, itm); T2 += s2
+                        if nn == net: Sk2 = s2
+                    Sk2_nv = Sk2.copy(); Sk2_nv[3] = 0
+                    hpath = self.pf_connect(net, SIG_W, (p['x'], p['y']), None, (0, 0, 0, 0), T2, Sk2_nv, np.zeros((2, NY, NX), dtype=np.float32), 0.0, 8.0, 1.5, 1.1,
+                                            hard_foreign=True, tgt_mask=tgt, start_layer=p['solder'])
+                    if hpath is None:
+                        routed.update(saved)
+                        continue
+                    old_dgnd = {'seg': list(routed[net]['seg']), 'via': list(routed[net]['via'])}
+                    segs, vias = self.path_items(hpath)
+                    for (l, a, b) in segs:
+                        routed[net]['seg'].append((net, SIG_W, l, (X0 + a[0] * G, Y0 + a[1] * G), (X0 + b[0] * G, Y0 + b[1] * G)))
+                    for (vx, vy) in vias:
+                        routed[net]['via'].append((net, (X0 + vx * G, Y0 + vy * G)))
+                    # Mini-pathfinder on just the displaced victim nets (with all other routed nets locked in T_base)
+                    T3 = np.zeros((4, 2, NY, NX), dtype=np.int8)
+                    for nn, itm in routed.items(): T3 += self.stamp_net(nn, itm)
+                    hist_v = np.zeros((2, NY, NX), dtype=np.float32)
+                    S_v = {v: np.zeros_like(T3) for v in vs}
+                    todo_v = sorted(vs)
+                    ok_v = False
+                    for itv in range(1, 12):
+                        pres_v = 3.0 + 3.0 * itv
+                        for v in todo_v:
+                            if v in routed:
+                                T3 -= S_v[v]; S_v[v][:] = 0; routed.pop(v)
+                            it_v = self.pf_route_net(v, T3, S_v, hist_v, pres_v, 50.0, 1.5, 1.35, hard=False)
+                            if it_v is None: break
+                            routed[v] = it_v; S_v[v] = self.stamp_net(v, it_v); T3 += S_v[v]
+                        if len([v for v in vs if v not in routed]) > 0:
+                            break
+                        confl_v = []
+                        for v in vs:
+                            c = wcls(net_width(v)); m, vm = self.centre_mask(v, routed[v]); bad_v = False
+                            for l in (0, 1):
+                                hit = m[l] & ((T3[c, l] - S_v[v][c, l]) > 0)
+                                if hit.any(): bad_v = True; hist_v[l][hit] += 4.0
+                                hv = vm[l] & ((T3[3, l] - S_v[v][3, l]) > 0)
+                                if hv.any(): bad_v = True; hist_v[l][hv] += 4.0
+                            if bad_v: confl_v.append(v)
+                        if not confl_v:
+                            ok_v = True; break
+                        todo_v = confl_v
+                    if ok_v:
+                        print(f'  dgnd rescued {p["ref"]}.{p["pin"]} (displaced {len(vs)} nets)', flush=True)
+                        rescued = True
+                        break
+                    for v in vs: routed.pop(v, None)
+                    routed.update(saved)
+                    routed[net] = old_dgnd
+                if not rescued:
+                    return False, len(bad), lab, main
         return False, -1, lab, main
 
     def stitch_vias(self, routed, lab, main, net='/DGND', n=3):
@@ -541,7 +738,7 @@ class Router:
         Sk = self.stamp_net(net, routed[net])
         ok = (self.viaok0 & (lab[0] == main) & (lab[1] == main) & ((T[3, 0] - Sk[3, 0]) <= 0) & ((T[3, 1] - Sk[3, 1]) <= 0)
               & ((self.own0[3, 0] == 0) | (self.own0[3, 0] == k)) & ((self.own0[3, 1] == 0) | (self.own0[3, 1] == k)))
-        # also require the F.Cu/B.Cu cell to be free of a 2.2 via footprint in the 0.8 class (already) - choose spread points
+        # the via footprint is already kept clear in the signal class (VIA_D, SIG_W); choose spread points
         targets = [(0.2, 0.15), (0.8, 0.15), (0.5, 0.5), (0.2, 0.85), (0.8, 0.85), (0.5, 0.95)][:n * 2]
         placed = 0
         for fx, fy in targets:
@@ -557,7 +754,7 @@ class Router:
             if best:
                 _, i, j = best
                 px, py = X0 + i * G, Y0 + j * G
-                if any(math.hypot(px - v[1][0], py - v[1][1]) < 2.6 for itm in routed.values() for v in itm['via']): continue
+                if any(math.hypot(px - v[1][0], py - v[1][1]) < VIA_D + CLR + 0.2 for itm in routed.values() for v in itm['via']): continue
                 routed[net]['via'].append((net, (px, py))); placed += 1
                 ok[max(0, j - 60):j + 60, max(0, i - 60):i + 60] = False
         return placed
@@ -606,6 +803,8 @@ def cleanup(items, pads):
     while changed:
         changed = False
         for s in list(segs):
+            if s[0] == '/DGND' and s[2] == B_CU:
+                continue  # B.Cu /DGND bridges intentionally terminate inside the DGND_B pour
             e1 = touches(s[0], s[3], s); e2 = touches(s[0], s[4], s)
             if not (e1 and e2):
                 segs.remove(s); removed += 1; changed = True
@@ -629,25 +828,39 @@ def emit(items, zone=True):
         out.append(sexp.dumps([Sym('via'), [Sym('at'), round(p[0], 4), round(p[1], 4)], [Sym('size'), VIA_D], [Sym('drill'), VIA_DR],
                                [Sym('layers'), 'F.Cu', 'B.Cu'], [Sym('net'), net], [Sym('uuid'), uid()]]))
     if zone:
-        m = 1.0
+        m = DR.EDGE
         pts = [Sym('pts')] + [[Sym('xy'), x, y] for x, y in ((X0 + m, Y0 + m), (X0 + W - m, Y0 + m), (X0 + W - m, Y0 + L - m), (X0 + m, Y0 + L - m))]
         for ly, nm in (('B.Cu', 'DGND_B'), ('F.Cu', 'DGND_F')):
             out.append(sexp.dumps([Sym('zone'), [Sym('net'), '/DGND'], [Sym('layer'), ly], [Sym('uuid'), uid()], [Sym('name'), nm],
                                [Sym('hatch'), Sym('edge'), 0.5], [Sym('priority'), 0],
-                               ([Sym('connect_pads'), Sym('no'), [Sym('clearance'), 0.6]] if ly == 'F.Cu' else [Sym('connect_pads'), [Sym('clearance'), 0.6]]), [Sym('min_thickness'), 0.5],
+                               ([Sym('connect_pads'), Sym('no'), [Sym('clearance'), DR.ZONE_CLR]] if ly == 'F.Cu' else [Sym('connect_pads'), [Sym('clearance'), DR.ZONE_CLR]]), [Sym('min_thickness'), DR.ZONE_MINW],
                                [Sym('filled_areas_thickness'), Sym('no')],
-                               [Sym('fill'), Sym('yes'), [Sym('thermal_gap'), 0.6], [Sym('thermal_bridge_width'), 0.55], [Sym('island_removal_mode'), 0]],
+                               [Sym('fill'), Sym('yes'), [Sym('thermal_gap'), DR.ZONE_THERMAL_GAP], [Sym('thermal_bridge_width'), DR.ZONE_SPOKE], [Sym('island_removal_mode'), 0]],
                                [Sym('polygon'), pts]]))
     return out
 
 
-def main(tlimit=90, via_cost=60.0, fmult=1.8):
+def via_stats(items):
+    """vias per net (sorted desc) and grouped: /DGND, rails (HI|MID nets), signal (everything else)"""
+    by = {}
+    for (net, _p) in items['via']: by[net] = by.get(net, 0) + 1
+    by = dict(sorted(by.items(), key=lambda kv: (-kv[1], kv[0])))
+    groups = {'dgnd': by.get('/DGND', 0), 'rails': sum(c for n, c in by.items() if n in (HI | MID)),
+              'signal': sum(c for n, c in by.items() if n != '/DGND' and n not in (HI | MID))}
+    return by, groups
+
+
+def main(tlimit=240, via_cost=95.0, fmult=1.15):   # validated winner (profile A): via_cost 95, fmult 1.15, PF_REPAIR 120
+    t0 = time.time()
+    dgnd_explicit = os.environ.get('DGND_EXPLICIT', '1') == '1'
+    print(f'router: {DR.describe()} | via_cost={via_cost} fmult={fmult} DGND_EXPLICIT={int(dgnd_explicit)} tlimit={tlimit}')
     sk = f'{OUT}/{NAME}.kicad_pcb'
     P.write_pcb(sk)            # fresh skeleton (no tracks)
     R = Router(sk)
-    route_nets = [n for n in R.names if len(R.nets[n]) >= 2 and (n != '/DGND' or os.environ.get('DGND_EXPLICIT') == '1')]
+    route_nets = [n for n in R.names if len(R.nets[n]) >= 2 and (n != '/DGND' or dgnd_explicit)]
+    uart_first = ['/ESP_UART2_TX', '/PI_UART_RX', '/ESP_UART2_RX', '/PI_UART_TX']
     base = sorted(route_nets, key=lambda n: (span(R.nets[n]) * (0.7 if len(R.nets[n]) == 2 else 1.0)))
-    base = [n for n in base if n != '/DGND'] + [n for n in base if n == '/DGND']
+    base = [n for n in uart_first if n in base] + [n for n in base if n not in uart_first and n != '/DGND'] + [n for n in base if n == '/DGND']
     own, items, bad, routed = R.pathfinder(base, tlimit, via_cost=via_cost, fmult=fmult)
     print('nets bad:', bad, 'vias', len(items['via']))
     ok2, nbad, lab, mainc = R.dgnd_fix(routed)
@@ -659,10 +872,18 @@ def main(tlimit=90, via_cost=60.0, fmult=1.8):
         items['seg'] += it['seg']; items['via'] += it['via']
     print('cleanup removed', cleanup(items, R.pads), 'stub/dup segments')
     P.write_pcb(sk, extra=emit(items))
-    json.dump({'bad': bad, 'vias': len(items['via']), 'segs': len(items['seg']), 'dgnd_ok': ok2}, open(f'{OUT}/scripts/route_result.json', 'w'))
+    by, groups = via_stats(items)
+    res = {'profile': DR.PROFILE, 'via_cost': via_cost, 'fmult': fmult, 'dgnd_explicit': dgnd_explicit,
+           'time_s': round(time.time() - t0, 1), 'bad': bad, 'vias': len(items['via']), 'segs': len(items['seg']), 'dgnd_ok': ok2,
+           'vias_by_net': by, 'vias_groups': groups}
+    json.dump(res, open(f'{OUT}/scripts/route_result.json', 'w'), indent=1)
     print('wrote', sk, 'bad', bad, 'vias', len(items['via']))
+    print(f"vias per net ({len(items['via'])} total; DGND {groups['dgnd']}, rails {groups['rails']}, signal {groups['signal']}):")
+    for n, c in by.items():
+        print(f"  {n:<20s}{c:>4d}  {'DGND' if n == '/DGND' else ('rail' if n in (HI | MID) else 'signal')}")
+    print(f"profile={DR.PROFILE} via_cost={via_cost} fmult={fmult} dgnd_explicit={int(dgnd_explicit)} time={res['time_s']}s bad={bad} dgnd_ok={ok2}")
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    main(float(a[0]) if a else 90, float(a[1]) if len(a) > 1 else 60.0, float(a[2]) if len(a) > 2 else 1.8)
+    main(float(a[0]) if a else 240, float(a[1]) if len(a) > 1 else 95.0, float(a[2]) if len(a) > 2 else 1.15)

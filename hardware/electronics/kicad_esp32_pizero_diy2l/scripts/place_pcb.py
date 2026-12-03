@@ -7,7 +7,7 @@ from gen_lib import OUT, SRC, NAME, LIB
 
 U = 0.254
 X0, Y0 = 101.6, 50.8            # board origin (world) - multiple of 0.254
-W, L = 75.0, 140.0
+W, L = 100.0, 150.0
 CR = 2.0                        # corner radius
 NETFILE = os.environ.get('CLAUDE_JOB_DIR', '/tmp') + '/diy.net'
 
@@ -45,7 +45,7 @@ def court_bbox(t):
     for g in t:
         if isinstance(g, list) and g and g[0] in ('fp_rect', 'fp_line', 'fp_poly', 'fp_circle'):
             ly = find1(g, 'layer')
-            if ly and ly[1] == 'F.CrtYd':
+            if ly and ly[1] in ('F.CrtYd', 'B.CrtYd'):
                 for k in ('start', 'end', 'center'):
                     s = find1(g, k)
                     if s: xs.append(float(s[1])); ys.append(float(s[2]))
@@ -66,44 +66,49 @@ def rect_after(bb, a):
 
 
 # ---- fixed placement: ref -> (court centre x, y, rot) board-local --------------------------------
+# Front of robot = y=0 (top), rear = y=150 (bottom).
+# U4, J5, J6 sit physically on B.Cu (soldered from F.Cu); keeping their XY courtyards in FIXED prevents top parts from blocking solder access.
 FIXED = {
-    'U1': (18.5, 37.0, 270), 'U6': (56.3, 43.7, 90), 'U4': (14.5, 77.6, 0),
-    'U3': (16.0, 101.0, 0), 'U2': (57.0, 102.0, 0),
-    'F1': (21.0, 117.2, 0),
+    'U1': (21.0, 58.0, 270), 'U6': (78.0, 71.0, 90), 'U4': (50.0, 75.0, 0),
+    'U3': (19.0, 99.0, 0), 'U2': (50.0, 105.0, 0),
+    'F1': (21.0, 113.5, 0),
+    'J5': (50.0, 7.0, 90), 'J6': (50.0, 144.0, 90),
 }
 # court left/top coordinates for the terminal row (court x-left, y-top)
-TERM = {'J1': 10.0, 'J2': 23.2, 'J3': 36.4, 'J4': 49.6}
-TERM_TOP = 124.2
-HOLES = {'H1': (5.5, 5.5), 'H2': (W - 5.5, 5.5), 'H3': (5.5, L - 5.5), 'H4': (W - 5.5, L - 5.5)}
+TERM = {'J1': 24.6, 'J2': 37.8, 'J3': 51.0, 'J4': 64.2}
+TERM_TOP = 123.0
+# MDF chassis standoff pattern: 106.0 x 74.0 mm ((18, +/-37) & (124, +/-37) mapped to y=150-X_chasis, x=50+/-Y_chasis)
+HOLES = {'H1': (13.0, 26.0), 'H2': (87.0, 26.0), 'H3': (13.0, 132.0), 'H4': (87.0, 132.0)}
 PARTNERS = {
     'R9': ['U1', 'U6'], 'R8': ['U1', 'U6'],
-    'J5': ['U1', 'U4'], 'J6': ['U1', 'U4'], 'J9': ['U6', 'U1'],
-    'R1': ['U4', 'J5'], 'R2': ['U4', 'J6'],
-    'C6': ['U4'], 'C5': ['U1'], 'C8': ['U1'], 'R5': ['U1', 'C8'], 'R6': ['C8', 'U1'],
-    'C4': ['U6'], 'C3': ['U3', 'U6'], 'D1': ['U1'], 'R7': ['D1', 'U1'], 'R10': ['U1', 'U2'],
+    'J9': ['U6', 'U4'],
+    'R1': ['U1', 'U4'], 'R2': ['U1', 'U4'],
+    'C6': ['U4'], 'C5': ['U1', 'U2'], 'C8': ['R6', 'R5'], 'R5': ['F1', 'U3'], 'R6': ['U1', 'R5'],
+    'C4': ['J9', 'U6'], 'C3': ['U3'], 'D1': ['U1'], 'R7': ['D1', 'U1'], 'R10': ['U1', 'U2'],
     'D2': ['U3', 'F1'], 'C10': ['U3', 'D2'], 'C2': ['U3', 'D2'], 'C1': ['U2', 'F1'], 'C7': ['U2'],
     'NT1': ['J1', 'U2'], 'NT2': ['U3', 'C10'],
 }
-ORDER = ['R9', 'R8', 'J5', 'J6', 'J9', 'D2', 'C10', 'C2', 'C1', 'C3', 'C7', 'NT1', 'NT2', 'C4', 'C5', 'C6', 'C8',
-         'R1', 'R2', 'R5', 'R6', 'R10', 'R7', 'D1']
+ORDER = ['R9', 'R8', 'D2', 'C10', 'C2', 'C1', 'C3', 'C7', 'NT1', 'NT2', 'C4', 'C5', 'C6', 'C8',
+         'R1', 'R2', 'R5', 'R6', 'R10', 'R7', 'D1', 'J9']
 GAP_MOD = 2.0
 GAP_PASS = 1.0
 MODS = {'U1', 'U2', 'U3', 'U4', 'U6', 'J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J9', 'F1', 'D2'}
-# explicit R8/R9 spots in the 7 mm channel between U1 and U6 (court centre, rot)
-PRESET = {'R9': (37.0, 46.4, 0), 'R8': (37.0, 53.4, 0)}
+# explicit R8/R9 spots aligned with U1 TX/RX and U6 RX/TX; J9 in upper-center clear of UART highway
+PRESET = {'R9': (49.5, 55.5, 0), 'R8': (49.5, 59.5, 180), 'J9': (50.0, 32.0, 90)}
 
 
-# optional experiment overrides: PLACE_JSON='{"FIXED":{"U4":[14.5,77.6,180]},"PARTNERS":{"R5":["F1"]},"ORDER":[...],"PRESET":{...}}'
+# optional experiment overrides: PLACE_JSON='{"FIXED":{"U4":[50.0,75.0,180]},"HOLES":{"H1":[5.5,5.5]}}'
 if os.environ.get('PLACE_JSON'):
     _o = json.loads(os.environ['PLACE_JSON'])
     for _k, _v in _o.get('FIXED', {}).items(): FIXED[_k] = tuple(_v)
+    for _k, _v in _o.get('HOLES', {}).items(): HOLES[_k] = tuple(_v)
     for _k, _v in _o.get('PRESET', {}).items(): PRESET[_k] = tuple(_v)
     for _k, _v in _o.get('PARTNERS', {}).items(): PARTNERS[_k] = _v
     if 'ORDER' in _o: ORDER[:] = _o['ORDER']
 
 
 def keepout_rects():
-    """antenna (U1 rot270 at 18.5,37): world-local rectangles + corner hole circles"""
+    """antenna (U1 rot270): board-local rectangles"""
     cx, cy = FIXED['U1'][0], FIXED['U1'][1]
     r1 = (cx - 10.4, cx + 10.4, cy - 26.5, cy - 11.5)
     r2 = (cx - 15.0, cx + 15.0, cy - 26.5, cy - 19.7)
@@ -133,9 +138,34 @@ def plan():
     def gap(a, b):
         return GAP_MOD if (a in MODS and b in MODS) else GAP_PASS
 
+    def csi_corridor():
+        # Face-down Pi on rot 270 (-90): the CSI-2 flex exits the top end (y = r[2]) of U6; keep that corridor free
+        cx, cy, a = FIXED['U6']
+        r = rects.get('U6')
+        if r is None: return None
+        if a == 270:
+            return (cx - 8.5, cx + 8.5, r[2] - 8.0, r[2])
+        if a == 90:
+            return (cx - 8.5, cx + 8.5, r[3], r[3] + 8.0)
+        return None
+
+    def microsd_corridor():
+        # Keep clearance in front of U6 microSD slot (bottom edge if rot=270, top edge if rot=90)
+        cx, cy, a = FIXED['U6']
+        r = rects.get('U6')
+        if r is None: return None
+        if a == 270:
+            return (cx - 8.0, cx + 8.0, r[3], r[3] + 10.0)
+        if a == 90:
+            return (cx - 8.0, cx + 8.0, r[2] - 10.0, r[2])
+        return None
+
     def ok(ref, rect):
-        if rect[0] < 3.0 or rect[1] > W - 3.0 or rect[2] < 11.0 or rect[3] > L - 3.0: return False
-        if ref not in PRESET and rect[0] < 40.6 and rect[1] > 33.4 and rect[2] < 78.0 and rect[3] > 10.0: return False
+        cor = csi_corridor()
+        if cor and ref != 'U6' and rect[0] < cor[1] and rect[1] > cor[0] and rect[2] < cor[3] and rect[3] > cor[2]: return False
+        sd = microsd_corridor()
+        if sd and ref != 'U6' and rect[0] < sd[1] and rect[1] > sd[0] and rect[2] < sd[3] and rect[3] > sd[2]: return False
+        if rect[0] < 3.0 or rect[1] > W - 3.0 or rect[2] < 3.0 or rect[3] > L - 3.0: return False
         for o, r2 in rects.items():
             g = gap(ref, o)
             if rect[0] < r2[1] + g and rect[1] > r2[0] - g and rect[2] < r2[3] + g and rect[3] > r2[2] - g: return False
@@ -147,10 +177,10 @@ def plan():
     for ref in ORDER:
         if ref in place: continue
         best = None
-        for a in ((0, 90) if ref not in ('D1',) else (0, 90)):
+        for a in (0, 90):
             b = rect_after(bb[ref], a)
             w, h = b[1] - b[0], b[3] - b[2]
-            y = 11.0
+            y = 3.0
             while y + h <= L - 3.0:
                 x = 3.0
                 while x + w <= W - 3.0:
@@ -165,10 +195,9 @@ def plan():
         if best is None:
             raise SystemExit(f'cannot place {ref}')
         put(ref, best[1], best[2], best[3])
-    # mounting holes
+    # mounting holes (exact mm without 0.254 snap so MDF 106.0 x 74.0 mm template matches)
     for r, (x, y) in HOLES.items():
-        ox = round(x / U) * U; oy = round(y / U) * U
-        place[r] = (ox, oy, 0); rects[r] = (ox - 1.6, ox + 1.6, oy - 1.6, oy + 1.6)
+        place[r] = (x, y, 0); rects[r] = (x - 1.6, x + 1.6, y - 1.6, y + 1.6)
     return comps, pinnet, fps, place, rects, bb
 
 
@@ -183,7 +212,9 @@ def uid():
 def build_fp(ref, comps, pinnet, t, pl):
     ox, oy, a = pl
     name = comps[ref]['fp']
-    out = [Sym('footprint'), f'{LIB}:{name}', [Sym('layer'), 'F.Cu'], [Sym('uuid'), uid()],
+    ly = find1(t, 'layer')
+    fp_layer = str(ly[1]) if ly and len(ly) > 1 else 'F.Cu'
+    out = [Sym('footprint'), f'{LIB}:{name}', [Sym('layer'), fp_layer], [Sym('uuid'), uid()],
            [Sym('at'), round(X0 + ox, 4), round(Y0 + oy, 4)] + ([a] if a else [])]
     for c in t[2:]:
         if not isinstance(c, list): continue

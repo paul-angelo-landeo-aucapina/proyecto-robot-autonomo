@@ -2,6 +2,7 @@
 import os, sys, math, glob, shutil, subprocess, csv, tempfile, re, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pcbparse as PP
+import gen_etch_coupon
 
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 NAME = PP.NAME
@@ -101,10 +102,14 @@ def main():
     with_extras(extra, ap)
     run(['pcb', 'export', 'pdf', '-l', 'F.Silkscreen,F.Fab,Edge.Cuts,Dwgs.User', '--mode-single', '--black-and-white', '--scale', '1',
          '-o', f'{FAB}/F_Silkscreen_assembly.pdf', ap], 'F_Silkscreen_assembly.pdf')
+    run(['pcb', 'export', 'pdf', '-l', 'B.Silkscreen,B.Fab,Edge.Cuts,Dwgs.User', '--mode-single', '--black-and-white', '--mirror', '--scale', '1',
+         '-o', f'{FAB}/B_Silkscreen_assembly.pdf', ap], 'B_Silkscreen_assembly.pdf')
     open(f'{FAB}/VIAS.txt', 'w').write('\n'.join(vlines) + '\n')
     print(f'[ OK ] VIAS.txt ({len(b.vias)} vias, origin = board top-left corner)')
     # ---- MDF drill template 1:1
     holes = [(f['x'], f['y']) for r, f in b.fps.items() if r.startswith('H')]
+    hxs = sorted(set(round(x, 2) for x, _ in holes)); hys = sorted(set(round(y, 2) for _, y in holes))
+    print(f'[ OK ] MDF hole pattern: dx={hxs[-1] - hxs[0]:.2f} mm x dy={hys[-1] - hys[0]:.2f} mm')
     ex = []
     for (hx, hy) in holes:
         ex.append(gr_circle((hx, hy), 1.6)); ex.append(gr_line((hx - 3, hy), (hx + 3, hy))); ex.append(gr_line((hx, hy - 3), (hx, hy + 3)))
@@ -133,10 +138,10 @@ def main():
         ['U1', 1, 'Header', '2.54 mm female pin header socket (espadines hembra) 2x 1x15', 'for DOIT ESP32 DevKitV1 30P', 'solder on B.Cu side; module plugs in'],
         ['U2', 1, 'Header', '2.54 mm female pin header socket 2x 1x8', 'for TB6612FNG module', 'espadines hembra'],
         ['U3', 1, 'Header', '2.54 mm female pin header socket 4x 1x1 (or 2x 1x2)', 'for MP1584EN buck module', 'espadines hembra'],
-        ['U4', 1, 'Header', '2.54 mm female pin header socket 1x8', 'for MPU6050 GY-521', 'espadines hembra'],
-        ['U6', 1, 'Header', '2.54 mm female 2x20 socket, 8.5 mm tall', 'for Raspberry Pi Zero 2 W', 'espadines hembra'],
+        ['U4', 1, 'Header', '2.54 mm female pin header socket 1x8 (mounted B.Cu, solder F.Cu)', 'for MPU6050 GY-521 chip-up', 'espadines hembra B.Cu'],
+        ['U6', 1, 'Header', '2.54 mm female 2x20 socket, 8.5 mm tall (Face-Down)', 'for Raspberry Pi Zero 2 W Face-Down', 'espadines hembra'],
         ['U1-U6 modules', 5, 'Header', '2.54 mm male pin header (break-away) for module pins that ship without header', 'pin header male', 'espadines macho'],
-        ['J5 J6', 2, 'Header', '2.54 mm male pin header 1x5 (ToF sensors)', 'PinHeader_1x05_P2.54mm_Vertical', 'espadines macho'],
+        ['J5 J6', 2, 'Header', '2.54 mm pin header 1x6 (CJVL53L0XV2 ToF, mounted B.Cu, solder F.Cu)', 'PinHeader_1x06_P2.54mm_Vertical', 'espadines B.Cu'],
         ['J9', 1, 'Header', '2.54 mm male pin header 1x7 (GPIO expansion)', 'PinHeader_1x07_P2.54mm_Vertical', 'espadines macho'],
         ['J1 J2 J3 J4', 4, 'Terminal', 'KF301 2-pin screw terminal 5.08 mm (bornera)', 'TerminalBlock 5.08 mm', 'borneras'],
         ['F1', 1, 'Fuse clip', '5x20 mm fuse holder clips (pair) + fuse', 'AJV_Fuse_5x20mm_P17_78', ''],
@@ -145,6 +150,8 @@ def main():
         ['wire-vias', len(b.vias), 'Wire', 'tinned 0.8 mm wire soldered both sides (drill 0.9 mm)', 'see VIAS.txt', 'DIY via']]
     with open(f'{FAB}/bom.csv', 'w', newline='') as f: csv.writer(f).writerows(rows)
     print(f'[ OK ] bom.csv ({len(rows) - 1} lines)')
+    # ---- etch / registration test coupon (30 x 30 mm, fixed test values, not profile dependent); failures are tracked via run()
+    gen_etch_coupon.export(FAB, run=run)
     # ---- STEP + renders (need filled zones saved in the board)
     if not run(['pcb', 'export', 'step', '--force', '--subst-models', '--no-dnp', '-o', f'{FAB}/{NAME}.step', PCB], 'step'):
         run(['pcb', 'export', 'step', '--force', '--board-only', '-o', f'{FAB}/{NAME}.step', PCB], 'step(board-only)')
