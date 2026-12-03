@@ -5,7 +5,7 @@
 	(uuid "5363b8eb-dfda-5899-96d2-71b6e66a87c5")
 	(paper "A3")
 	(title_block
-		(title "AJV-PiZero v3.2 DIY 2-Layer Toner (75x140 mm, grilla 2.54 mm)")
+		(title "AJV-PiZero v3.2 DIY 2-Layer Toner (100x150 mm, grilla 2.54 mm)")
 		(date "2026-11-30")
 		(rev "3.1-BAQ")
 		(comment 1 "Single-Sided Bakelite Perfboard | 100% THT | NetTie Star Ground PGND/SW_GND/DGND | 1N5822+470uF Hold-Up")
@@ -1518,7 +1518,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "Connector_Generic:Conn_01x05"
+	(symbol "Connector_Generic:Conn_01x06"
 		(pin_names
 			(offset 1.016)
 			(hide yes)
@@ -1538,8 +1538,8 @@
 				)
 			)
 		)
-		(property "Value" "Conn_01x05"
-			(at 0 -7.62 0)
+		(property "Value" "Conn_01x06"
+			(at 0 -10.16 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -1570,7 +1570,7 @@
 				)
 			)
 		)
-		(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
+		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1603,10 +1603,10 @@
 				)
 			)
 		)
-		(symbol "Conn_01x05_1_1"
+		(symbol "Conn_01x06_1_1"
 			(rectangle
 				(start -1.27 6.35)
-				(end 1.27 -6.35)
+				(end 1.27 -8.89)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -1662,6 +1662,17 @@
 			(rectangle
 				(start -1.27 -4.953)
 				(end 0 -5.207)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 -7.493)
+				(end 0 -7.747)
 				(stroke
 					(width 0.1524)
 					(type default)
@@ -1753,6 +1764,24 @@
 					)
 				)
 				(number "5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -5.08 -7.62 0)
+				(length 3.81)
+				(name "Pin_6"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "6"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -3177,7 +3206,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "ajv_diy2l_lib:RPi_Zero_2W_FaceUp"
+	(symbol "ajv_diy2l_lib:RPi_Zero_2W_FaceDown"
 		(pin_names
 			(offset 1.016)
 		)
@@ -3196,7 +3225,7 @@
 				)
 			)
 		)
-		(property "Value" "RPi_Zero_2W_FaceUp"
+		(property "Value" "RPi_Zero_2W_FaceDown"
 			(at 0 -29.21 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3206,7 +3235,7 @@
 				)
 			)
 		)
-		(property "Footprint" "ajv_diy2l_lib:AJV_RPi_Zero_2W_FaceUp"
+		(property "Footprint" "ajv_diy2l_lib:AJV_RPi_Zero_2W_FaceDown"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3239,7 +3268,7 @@
 				)
 			)
 		)
-		(symbol "RPi_Zero_2W_FaceUp_0_1"
+		(symbol "RPi_Zero_2W_FaceDown_0_1"
 			(rectangle
 				(start -16.51 26.67)
 				(end 16.51 -26.67)
@@ -3252,7 +3281,7 @@
 				)
 			)
 		)
-		(symbol "RPi_Zero_2W_FaceUp_1_1"
+		(symbol "RPi_Zero_2W_FaceDown_1_1"
 			(pin passive line
 				(at -21.59 24.13 0)
 				(length 5.08)
@@ -5687,9 +5716,9 @@
 	(wire (pts (xy 40.640 147.320) (xy 33.020 147.320)) (stroke (width 0) (type default)) (uuid "0bd9a6c3-e67e-580f-836f-150ad599ba4c"))
 	(label "IMU_INT" (at 33.020 147.320 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "c758455d-7b1f-51f4-ac7a-ed68d6cef8b6"))
 	(wire (pts (xy 40.640 149.860) (xy 33.020 149.860)) (stroke (width 0) (type default)) (uuid "f7b68426-fcf1-5549-9b35-a9fc301278c0"))
-	(label "TOF_XSHUT_L" (at 33.020 149.860 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "066faac2-9a2d-5982-9c8c-304f39cc7da8"))
+	(label "TOF_XSHUT_FRONT" (at 33.020 149.860 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "066faac2-9a2d-5982-9c8c-304f39cc7da8"))
 	(wire (pts (xy 40.640 152.400) (xy 33.020 152.400)) (stroke (width 0) (type default)) (uuid "1f63fd8d-bbd5-5340-b462-5baef3a0bd2b"))
-	(label "TOF_XSHUT_R" (at 33.020 152.400 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "09db4ef5-2de9-52cd-ab6b-46aca9c9cbe5"))
+	(label "TOF_XSHUT_REAR" (at 33.020 152.400 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "09db4ef5-2de9-52cd-ab6b-46aca9c9cbe5"))
 	(wire (pts (xy 40.640 154.940) (xy 33.020 154.940)) (stroke (width 0) (type default)) (uuid "a8b0770e-5c3b-5e20-9d8f-f8e056e2e401"))
 	(label "MOT_STBY" (at 33.020 154.940 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "8047ad3a-cec0-5923-adb4-40ac3d9ace31"))
 	(wire (pts (xy 40.640 157.480) (xy 33.020 157.480)) (stroke (width 0) (type default)) (uuid "c8687c7b-30f5-5fe6-ae2a-194833f506cf"))
@@ -5768,7 +5797,7 @@
 		)
 	)
 	(symbol
-		(lib_id "ajv_diy2l_lib:RPi_Zero_2W_FaceUp")
+		(lib_id "ajv_diy2l_lib:RPi_Zero_2W_FaceDown")
 		(at 154.940 165.100 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -5777,8 +5806,8 @@
 		(dnp no)
 		(uuid "76fa1e6e-ccd3-5d74-a69f-380283a708c7")
 		(property "Reference" "U6" (at 154.940 161.290 0) (effects (font (size 1.27 1.27)) ))
-		(property "Value" "RPi_Zero_2W_FaceUp" (at 154.940 168.910 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "ajv_diy2l_lib:AJV_RPi_Zero_2W_FaceUp_2P54" (at 154.940 165.100 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "RPi_Zero_2W_FaceDown" (at 154.940 168.910 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "ajv_diy2l_lib:AJV_RPi_Zero_2W_FaceDown_2P54" (at 154.940 165.100 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "~" (at 154.940 165.100 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "e8ed68e4-f2c0-5ebe-8d67-9a4da30573cf"))
 		(pin "2" (uuid "fac5bcc7-17b5-56e2-b68a-43c6f56b95f0"))
@@ -6275,7 +6304,7 @@
 	)
 	(label "I2C0_SCL" (at 302.260 118.110 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "ae3c5e04-ab2f-59a1-800e-778c1607d6cc"))
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x05")
+		(lib_id "Connector_Generic:Conn_01x06")
 		(at 254.000 162.560 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6285,13 +6314,14 @@
 		(uuid "08f61e97-c1f5-5741-943b-478d5d2ff1d7")
 		(property "Reference" "J5" (at 254.000 158.750 0) (effects (font (size 1.27 1.27)) ))
 		(property "Value" "TOF_FRONT_0x30" (at 254.000 166.370 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "ajv_diy2l_lib:PinHeader_1x05_P2.54mm_Vertical" (at 254.000 162.560 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "ajv_diy2l_lib:PinHeader_1x06_P2.54mm_Vertical" (at 254.000 162.560 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "~" (at 254.000 162.560 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "ee35d57b-c5aa-50a6-ab2d-9900c5648ddc"))
 		(pin "2" (uuid "df3e395e-97de-5753-8db8-476bba545f10"))
 		(pin "3" (uuid "28ce0e26-9a09-5469-b7e3-ae87110a7db8"))
 		(pin "4" (uuid "1a520094-fe74-58cb-8e2f-bad89323d798"))
 		(pin "5" (uuid "1fa1ee65-b7f2-5cf2-804c-49f308fc239f"))
+				(pin "6" (uuid "3264bb07-c6ca-4e15-8591-b74ae3d7182c"))
 		(instances
 			(project "ajv_esp32_pizero_baquelita"
 				(path "/5363b8eb-dfda-5899-96d2-71b6e66a87c5" (reference "J5") (unit 1))
@@ -6325,10 +6355,11 @@
 	(label "I2C0_SCL" (at 254.000 162.560 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "f8d06ec7-c67f-560b-9e33-2ee10aa413e5"))
 	(wire (pts (xy 248.920 165.100) (xy 254.000 165.100)) (stroke (width 0) (type default)) (uuid "a33d2412-921d-50ae-b42c-bd18e021cb19"))
 	(label "I2C0_SDA" (at 254.000 165.100 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "af5db9ca-b2eb-5630-8c31-9de8f9095622"))
-	(wire (pts (xy 248.920 167.640) (xy 254.000 167.640)) (stroke (width 0) (type default)) (uuid "4f97b889-74d4-5cfd-a21a-2d02af009b9b"))
-	(label "TOF_XSHUT_L" (at 254.000 167.640 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "7154f9f6-0bcb-5866-ab7c-726718495637"))
+		(no_connect (at 248.920 167.640) (uuid "e0b5ed05-c6cf-4121-8d52-2146a6d07e16"))
+	(wire (pts (xy 248.920 170.180) (xy 254.000 170.180)) (stroke (width 0) (type default)) (uuid "4f97b889-74d4-5cfd-a21a-2d02af009b9b"))
+	(label "TOF_XSHUT_FRONT" (at 254.000 170.180 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "7154f9f6-0bcb-5866-ab7c-726718495637"))
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x05")
+		(lib_id "Connector_Generic:Conn_01x06")
 		(at 294.640 162.560 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6338,13 +6369,14 @@
 		(uuid "11550660-f67b-5fa0-866f-165b6b042378")
 		(property "Reference" "J6" (at 294.640 158.750 0) (effects (font (size 1.27 1.27)) ))
 		(property "Value" "TOF_REAR_0x29" (at 294.640 166.370 0) (effects (font (size 1.27 1.27))))
-		(property "Footprint" "ajv_diy2l_lib:PinHeader_1x05_P2.54mm_Vertical" (at 294.640 162.560 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Footprint" "ajv_diy2l_lib:PinHeader_1x06_P2.54mm_Vertical" (at 294.640 162.560 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "~" (at 294.640 162.560 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(pin "1" (uuid "22c94347-0ca9-5427-b21b-76bdfddd826b"))
 		(pin "2" (uuid "ff02c755-84da-5270-936d-01fa68b9b635"))
 		(pin "3" (uuid "ce36af0f-9ad5-58b8-9a87-1cb21b163938"))
 		(pin "4" (uuid "5861edd6-4e35-5f93-a65e-41bf4b182ea2"))
 		(pin "5" (uuid "283d3412-428c-5b07-a751-73fca204103a"))
+				(pin "6" (uuid "921394e5-961e-4f9f-bc2b-cac615711353"))
 		(instances
 			(project "ajv_esp32_pizero_baquelita"
 				(path "/5363b8eb-dfda-5899-96d2-71b6e66a87c5" (reference "J6") (unit 1))
@@ -6378,8 +6410,9 @@
 	(label "I2C0_SCL" (at 294.640 162.560 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "2ee8b321-7da2-5959-9784-93da1e50e4bd"))
 	(wire (pts (xy 289.560 165.100) (xy 294.640 165.100)) (stroke (width 0) (type default)) (uuid "fd637adb-0716-515e-aa25-2d4a0917293b"))
 	(label "I2C0_SDA" (at 294.640 165.100 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "6ba2a3a0-9181-58bf-a9dd-a3aa0b8c3288"))
-	(wire (pts (xy 289.560 167.640) (xy 294.640 167.640)) (stroke (width 0) (type default)) (uuid "7b1a9757-4b18-59ac-945c-72dacc8cf986"))
-	(label "TOF_XSHUT_R" (at 294.640 167.640 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "e18f7067-ba9e-570e-88ac-637e307ea070"))
+		(no_connect (at 289.560 167.640) (uuid "969e94bb-9a34-4125-bf32-8bf2e6b180ae"))
+	(wire (pts (xy 289.560 170.180) (xy 294.640 170.180)) (stroke (width 0) (type default)) (uuid "7b1a9757-4b18-59ac-945c-72dacc8cf986"))
+	(label "TOF_XSHUT_REAR" (at 294.640 170.180 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "e18f7067-ba9e-570e-88ac-637e307ea070"))
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x07")
 		(at 302.260 223.520 0)

@@ -1,7 +1,7 @@
 (version 1)
-# AJV-PiZero v3.2 DIY 2-layer (toner transfer + FeCl3, soldered wire-vias)
-(rule "via_min_2.2mm"
-  (constraint via_diameter (min 2.2mm))
+# AJV-PiZero v3.2 DIY 2-layer 100x150 mm (toner transfer + FeCl3, soldered wire-vias)
+(rule "via_min_1.8mm"
+  (constraint via_diameter (min 1.8mm))
   (condition "A.Type == 'Via'"))
 (rule "via_min_drill_0.9mm"
   (constraint hole_size (min 0.9mm))
@@ -17,10 +17,14 @@
 (rule "logic_power_motor_1.2mm"
   (constraint track_width (min 1.2mm))
   (condition "A.NetName == '+3V3' || A.NetName == '+5V' || A.NetName == '/MOT_AO1' || A.NetName == '/MOT_AO2' || A.NetName == '/MOT_BO1' || A.NetName == '/MOT_BO2'"))
-(rule "signal_track_0.8mm"
-  (constraint track_width (min 0.8mm)))
-# Component pads exit ONLY on B.Cu: no F.Cu track may touch a pad
+(rule "signal_track_0.5mm"
+  (constraint track_width (min 0.5mm)))
+# Top-mounted component pads exit ONLY on B.Cu; bottom-mounted (B.Cu) component pads exit ONLY on F.Cu
 (rule "no_front_track_on_pad"
   (layer "F.Cu")
   (constraint disallow track)
-  (condition "A.Type == 'Track' && B.Type == 'Pad' && A.Layer == 'F.Cu'"))
+  (condition "A.Type == 'Track' && B.Type == 'Pad' && A.Layer == 'F.Cu' && B.Parent.Layer == 'F.Cu'"))
+(rule "no_back_track_on_bottom_pad"
+  (layer "B.Cu")
+  (constraint disallow track)
+  (condition "A.Type == 'Track' && B.Type == 'Pad' && A.Layer == 'B.Cu' && B.Parent.Layer == 'B.Cu'"))

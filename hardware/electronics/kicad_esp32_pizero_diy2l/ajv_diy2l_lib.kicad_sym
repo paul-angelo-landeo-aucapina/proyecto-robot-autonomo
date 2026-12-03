@@ -1182,7 +1182,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "RPi_Zero_2W_FaceUp"
+	(symbol "RPi_Zero_2W_FaceDown"
 		(pin_names
 			(offset 1.016)
 		)
@@ -1201,7 +1201,7 @@
 				)
 			)
 		)
-		(property "Value" "RPi_Zero_2W_FaceUp"
+		(property "Value" "RPi_Zero_2W_FaceDown"
 			(at 0 -29.21 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1211,7 +1211,7 @@
 				)
 			)
 		)
-		(property "Footprint" "ajv_diy2l_lib:AJV_RPi_Zero_2W_FaceUp"
+		(property "Footprint" "ajv_diy2l_lib:AJV_RPi_Zero_2W_FaceDown"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1244,7 +1244,7 @@
 				)
 			)
 		)
-		(symbol "RPi_Zero_2W_FaceUp_0_1"
+		(symbol "RPi_Zero_2W_FaceDown_0_1"
 			(rectangle
 				(start -16.51 26.67)
 				(end 16.51 -26.67)
@@ -1257,7 +1257,7 @@
 				)
 			)
 		)
-		(symbol "RPi_Zero_2W_FaceUp_1_1"
+		(symbol "RPi_Zero_2W_FaceDown_1_1"
 			(pin passive line
 				(at -21.59 24.13 0)
 				(length 5.08)
