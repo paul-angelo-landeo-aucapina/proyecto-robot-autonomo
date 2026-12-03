@@ -6321,7 +6321,7 @@
 		(pin "3" (uuid "28ce0e26-9a09-5469-b7e3-ae87110a7db8"))
 		(pin "4" (uuid "1a520094-fe74-58cb-8e2f-bad89323d798"))
 		(pin "5" (uuid "1fa1ee65-b7f2-5cf2-804c-49f308fc239f"))
-				(pin "6" (uuid "3264bb07-c6ca-4e15-8591-b74ae3d7182c"))
+				(pin "6" (uuid "11db4e89-78b1-40d2-bce3-e632d761cce3"))
 		(instances
 			(project "ajv_esp32_pizero_baquelita"
 				(path "/5363b8eb-dfda-5899-96d2-71b6e66a87c5" (reference "J5") (unit 1))
@@ -6355,7 +6355,7 @@
 	(label "I2C0_SCL" (at 254.000 162.560 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "f8d06ec7-c67f-560b-9e33-2ee10aa413e5"))
 	(wire (pts (xy 248.920 165.100) (xy 254.000 165.100)) (stroke (width 0) (type default)) (uuid "a33d2412-921d-50ae-b42c-bd18e021cb19"))
 	(label "I2C0_SDA" (at 254.000 165.100 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "af5db9ca-b2eb-5630-8c31-9de8f9095622"))
-		(no_connect (at 248.920 167.640) (uuid "e0b5ed05-c6cf-4121-8d52-2146a6d07e16"))
+		(no_connect (at 248.920 167.640) (uuid "e380d4e8-600c-475d-a130-9638175861e6"))
 	(wire (pts (xy 248.920 170.180) (xy 254.000 170.180)) (stroke (width 0) (type default)) (uuid "4f97b889-74d4-5cfd-a21a-2d02af009b9b"))
 	(label "TOF_XSHUT_FRONT" (at 254.000 170.180 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "7154f9f6-0bcb-5866-ab7c-726718495637"))
 	(symbol
@@ -6376,7 +6376,7 @@
 		(pin "3" (uuid "ce36af0f-9ad5-58b8-9a87-1cb21b163938"))
 		(pin "4" (uuid "5861edd6-4e35-5f93-a65e-41bf4b182ea2"))
 		(pin "5" (uuid "283d3412-428c-5b07-a751-73fca204103a"))
-				(pin "6" (uuid "921394e5-961e-4f9f-bc2b-cac615711353"))
+				(pin "6" (uuid "e26efd03-53d9-424b-a22f-e5816b263e89"))
 		(instances
 			(project "ajv_esp32_pizero_baquelita"
 				(path "/5363b8eb-dfda-5899-96d2-71b6e66a87c5" (reference "J6") (unit 1))
@@ -6410,7 +6410,7 @@
 	(label "I2C0_SCL" (at 294.640 162.560 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "2ee8b321-7da2-5959-9784-93da1e50e4bd"))
 	(wire (pts (xy 289.560 165.100) (xy 294.640 165.100)) (stroke (width 0) (type default)) (uuid "fd637adb-0716-515e-aa25-2d4a0917293b"))
 	(label "I2C0_SDA" (at 294.640 165.100 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "6ba2a3a0-9181-58bf-a9dd-a3aa0b8c3288"))
-		(no_connect (at 289.560 167.640) (uuid "969e94bb-9a34-4125-bf32-8bf2e6b180ae"))
+		(no_connect (at 289.560 167.640) (uuid "c0ed5dac-9465-4ff3-b473-803c0ba7cae5"))
 	(wire (pts (xy 289.560 170.180) (xy 294.640 170.180)) (stroke (width 0) (type default)) (uuid "7b1a9757-4b18-59ac-945c-72dacc8cf986"))
 	(label "TOF_XSHUT_REAR" (at 294.640 170.180 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "e18f7067-ba9e-570e-88ac-637e307ea070"))
 	(symbol

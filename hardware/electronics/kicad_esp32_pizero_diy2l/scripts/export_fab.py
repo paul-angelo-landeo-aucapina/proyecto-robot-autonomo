@@ -153,7 +153,6 @@ def main():
         ['J9', 1, 'Header', '2.54 mm male pin header 1x7 (GPIO expansion)', 'PinHeader_1x07_P2.54mm_Vertical', 'espadines macho'],
         ['J1 J2 J3 J4', 4, 'Terminal', 'KF301 2-pin screw terminal 5.08 mm (bornera)', 'TerminalBlock 5.08 mm', 'borneras'],
         ['F1', 1, 'Fuse clip', '5x20 mm fuse holder clips (pair) + fuse', 'AJV_Fuse_5x20mm_P17_78', ''],
-        ['U6 standoffs', 4, 'Standoff', 'M2.5 standoff + screw + nut', '', 'Raspberry Pi mounting'],
         ['H1-H4', 4, 'Standoff', 'M3 standoff + screw', '', 'corner holes 3.2 mm'],
         ['wire-vias', len(b.vias), 'Wire', 'tinned 0.8 mm wire soldered both sides (drill 0.9 mm)', 'see VIAS.txt', 'DIY via']]
     with open(f'{FAB}/bom.csv', 'w', newline='') as f: csv.writer(f).writerows(rows)

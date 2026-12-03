@@ -3,26 +3,26 @@
  "via_cost": 95.0,
  "fmult": 1.15,
  "dgnd_explicit": true,
- "time_s": 41.7,
+ "time_s": 39.8,
  "bad": [],
- "vias": 83,
- "segs": 649,
+ "vias": 84,
+ "segs": 664,
  "dgnd_ok": true,
  "vias_by_net": {
-  "/DGND": 16,
-  "+3V3": 5,
+  "/DGND": 19,
+  "+3V3": 6,
   "/I2C0_SCL": 5,
   "+5V": 4,
   "/MOT_AIN2": 4,
   "/MOT_AO2": 4,
   "/MOT_STBY": 4,
-  "/I2C0_SDA": 3,
   "/TOF_XSHUT_REAR": 3,
   "/VM": 3,
   "/ESP_UART2_RX": 2,
   "/ESP_UART2_TX": 2,
   "/EXP_GPIO13": 2,
   "/EXP_GPIO36_VP": 2,
+  "/I2C0_SDA": 2,
   "/MOT_AIN1": 2,
   "/MOT_AO1": 2,
   "/MOT_BIN1": 2,
@@ -30,7 +30,6 @@
   "/MOT_BO2": 2,
   "/MOT_PWMA": 2,
   "/PI_GPIO17": 2,
-  "/PI_GPIO22": 2,
   "/PI_GPIO27": 2,
   "/PI_UART_RX": 2,
   "/VBAT_SW": 2,
@@ -38,8 +37,8 @@
   "/TOF_XSHUT_FRONT": 1
  },
  "vias_groups": {
-  "dgnd": 16,
-  "rails": 22,
-  "signal": 45
+  "dgnd": 19,
+  "rails": 23,
+  "signal": 42
  }
 }

@@ -52,35 +52,30 @@ def fnum(s):
 
 FACEDOWN = 'AJV_RPi_Zero_2W_FaceDown_2P54'
 FACEUP = 'AJV_RPi_Zero_2W_FaceUp_2P54'
-# Official Raspberry Pi Zero 2 W drawing: 65 x 30 mm, M2.5 holes 3.5 mm from every edge (58 x 23 mm pattern).
-PI_HOLE_X, PI_HOLE_Y = 29.0, 11.5
 
 
 def facedown_from_faceup(t):
     """Pi flipped upside-down about the board's long (Y) axis: x -> -x for every pad (header stays on -Y, pin 1 moves to +X);
-    standoff holes are placed on the exact official 58 x 23 mm pattern (the FaceUp copy was grid-snapped and off by up to 1.34 mm)."""
+    the carrier has no Pi mounting holes and supports the module through its female socket only."""
     t[1] = FACEDOWN
-    holes = []
     for p in find(t, 'pad'):
-        at = find1(p, 'at')
         if p[2] == 'np_thru_hole':
-            holes.append(p)
+            t.remove(p)
         else:
+            at = find1(p, 'at')
             at[1] = -float(at[1])
-    for p, (sx, sy) in zip(holes, ((-1, -1), (1, -1), (-1, 1), (1, 1))):
-        at = find1(p, 'at'); at[1] = sx * PI_HOLE_X; at[2] = sy * PI_HOLE_Y
     for c in list(t):
         if isinstance(c, list) and c and c[0] == 'fp_text':
             t.remove(c)
         elif isinstance(c, list) and c and c[0] == 'descr':
-            c[1] = 'Raspberry Pi Zero 2 W FACE-DOWN (male header on top of the Pi, flipped into a 2x20 female socket) + 4x M2.5 standoffs'
+            c[1] = 'Raspberry Pi Zero 2 W FACE-DOWN (male header on top of the Pi, flipped into a 2x20 female socket; no carrier mounting holes)'
         elif isinstance(c, list) and c and c[0] == 'property' and c[1] == 'Value':
             c[2] = FACEDOWN
 
     def txt(s, x, y, rot=0, size=1.0):
         return [Sym('fp_text'), Sym('user'), s, [Sym('at'), x, y, rot], [Sym('layer'), 'F.SilkS'],
                 [Sym('effects'), [Sym('font'), [Sym('size'), size, size], [Sym('thickness'), 0.16]]]]
-    for e in (txt('RPi ZERO 2 W (FACE-DOWN + 4xM2.5)', 0.0, 2.0), txt('PIN 1 (3V3)', 20.5, -7.2, 0, 0.85),
+    for e in (txt('RPi ZERO 2 W (FACE-DOWN)', 0.0, 2.0), txt('PIN 1 (3V3)', 20.5, -7.2, 0, 0.85),
               txt('PIN 2 (+5V)', 20.5, -14.8, 0, 0.85), txt('microSD', 30.6, 0.0, 90, 0.9), txt('CSI CAM', -30.6, 0.0, 90, 0.9),
               txt('USB / HDMI (underside)', 0.0, 12.5, 0, 0.9)):
         t.append(e)

@@ -11,7 +11,7 @@ TOL = 1e-3
 
 
 def housings(b):
-    """soldered plastic housings: R/C/D/J/NT/F courtyards, module+ToF header strips (+1.27), U4 body, M2.5 collars (r 2.5)"""
+    """soldered plastic housings: R/C/D/J/NT/F courtyards, module+ToF header strips (+1.27), U4 body"""
     rects, circles = [], []
     strip_refs = PP.MODULES | {'J5', 'J6'}
     for ref, f in b.fps.items():
@@ -79,7 +79,7 @@ def main():
         d = min([PP.rect_dist_point(r[1], (v['x'], v['y'])) for r in rects] + [math.hypot(v['x'] - c[1], v['y'] - c[2]) - c[3] for c in circles])
         if d < worst[0]: worst = (d, (round(v['x'] - x0, 1), round(v['y'] - y0, 1)))
         if d < DR.VIA_HOUSE - TOL: nbad += 1
-    chk(nbad == 0, f'every wire-via centre >= {f(DR.VIA_HOUSE)} mm outside soldered housings (R/C/D/J/NT/F courtyards, header strips, M2.5 collars)', f'violations={nbad}, min distance {worst[0]:.2f} mm at {worst[1]}')
+    chk(nbad == 0, f'every wire-via centre >= {f(DR.VIA_HOUSE)} mm outside soldered housings (R/C/D/J/NT/F courtyards, header strips)', f'violations={nbad}, min distance {worst[0]:.2f} mm at {worst[1]}')
     # (e) edge clearance
     eb = [s for s in b.segs if min(s['a'][0] - x0, x1 - s['a'][0], s['a'][1] - y0, y1 - s['a'][1], s['b'][0] - x0, x1 - s['b'][0], s['b'][1] - y0, y1 - s['b'][1]) < DR.EDGE + s['w'] / 2 - TOL]
     vb = [v for v in b.vias if min(v['x'] - x0, x1 - v['x'], v['y'] - y0, y1 - v['y']) < DR.EDGE + v['size'] / 2 - TOL]
