@@ -40,8 +40,12 @@ def gr_circle(c, r, layer='Dwgs.User', w=0.15):
 def with_extras(extra, dest, edge_only=False):
     txt = open(PCB).read()
     if edge_only:
+        import sexp
         head = txt[:txt.index('\t(footprint ')]
-        body = [l for l in re.findall(r'\(gr_(?:line|arc) .*?\(layer "Edge.Cuts"\) \(uuid "[^"]+"\)\)', txt)]
+        # KiCad's save-board reformats shapes across lines; parse their structure.
+        body = [sexp.dumps(item) for item in sexp.parse(txt)
+                if isinstance(item, list) and item[0] in ('gr_line', 'gr_arc')
+                and sexp.find1(item, 'layer') == ['layer', 'Edge.Cuts']]
         txt = head + '\n'.join(body) + '\n' + '\n'.join(extra) + '\n)\n'
     else:
         txt = txt.rstrip()[:-1] + '\n' + '\n'.join(extra) + '\n)\n'
@@ -58,6 +62,10 @@ def crosshairs(b):
 
 def main():
     os.makedirs(FAB, exist_ok=True)
+    # Persist copper fills before any export or derived board reads the source.
+    if not run(['pcb', 'drc', '--refill-zones', '--save-board',
+                '-o', f'{FAB}/drc.rpt', PCB], 'refill/save zones'):
+        sys.exit(1)
     b = PP.Board(ROOT)
     x0, x1, y0, y1 = b.bbox
     print(f'board {x1 - x0:.2f} x {y1 - y0:.2f} mm, vias {len(b.vias)}, segments {len(b.segs)}')
