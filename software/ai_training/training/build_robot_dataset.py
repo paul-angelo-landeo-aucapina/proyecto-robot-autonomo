@@ -287,6 +287,8 @@ def download_coco(out: Path, images: dict, labels: dict, selected: list[int], sp
 def main() -> int:
     args = parse_args()
     out = args.out.expanduser().resolve()
+    readme = out / "README.md"
+    readme_text = readme.read_text(encoding="utf-8") if readme.is_file() else ""
     if out.exists() and not args.keep:
         print(f"Limpiando dataset anterior: {out}")
         shutil.rmtree(out)
@@ -342,6 +344,8 @@ def main() -> int:
         "notes": "Fashionpedia + FOTOS + COCO 2017. dataset_indoor auto-labels are intentionally NOT used.",
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    if readme_text:
+        readme.write_text(readme_text, encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 
