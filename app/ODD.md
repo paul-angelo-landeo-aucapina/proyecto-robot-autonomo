@@ -6,7 +6,7 @@ Este documento define el flujo **Organic Driven Development (ODD)** que debe seg
 
 ## 1. Reglas Operativas del Ciclo ODD
 
-1. **Lectura previa obligatoria:** Antes de crear o modificar código, leer completos [`plan_app.md`](plan_app.md), [`.AGENTS.md`](.AGENTS.md) y el esquema de referencia [`../software/core_control/maps/edificio_demo.json`](../software/core_control/maps/edificio_demo.json).
+1. **Lectura previa obligatoria:** Antes de crear o modificar código, leer completos [`plan_app.md`](plan_app.md), [`.AGENTS.md`](.AGENTS.md) y los esquemas de referencia [`../software/core_control/maps/edificio_demo.json`](../software/core_control/maps/edificio_demo.json), [`../software/core_control/maps/salon_estaciones_3x4.json`](../software/core_control/maps/salon_estaciones_3x4.json) y [`../software/core_control/maps/salon_pupitres_3x4.json`](../software/core_control/maps/salon_pupitres_3x4.json).
 2. **Ejecución secuencial por entregas (`S1` → `S6`):** No avanzar a la siguiente entrega mientras la entrega actual tenga pruebas fallidas o pendientes.
 3. **Política Test-First (`RED → GREEN → REFACTOR`):**
    - Para toda lógica pura (mapeo de coordenadas, parseo JSON, máquina de estados del repositorio, cliente WebSocket, validación de objetivos): escribir primero la prueba unitaria, observar el fallo inicial (`RED`), implementar el código mínimo limpio (`GREEN`) y refactorizar sin duplicación (`REFACTOR`).
@@ -37,10 +37,12 @@ Este documento define el flujo **Organic Driven Development (ODD)** que debe seg
 ---
 
 ### `S2` — DTOs JSON, Repositorio de Croquis y Geometría `WorldCanvasMapper`
-- **Objetivo:** Implementar el contrato tipado exacto de `edificio_demo.json` y tramas WebSocket, más la matemática pura que transforma metros del edificio ↔ píxeles del lienzo (incluyendo `zoom`, `pan` e inversión del eje `Y` cartesiano).
+- **Objetivo:** Implementar el contrato tipado exacto de los croquis (`walls`, `waypoints` y campos opcionales `furniture` y `doors`) y tramas WebSocket, más la matemática pura que transforma metros del edificio ↔ píxeles del lienzo (incluyendo `zoom`, `pan` e inversión del eje `Y` cartesiano).
 - **Archivos objetivo:**
   - `app/android/app/src/main/assets/maps/edificio_demo.json` (copia exacta de `software/core_control/maps/edificio_demo.json`)
-  - `app/android/app/src/main/java/com/ajv/robotcontrol/data/model/{FloorplanDto.kt, TelemetryDto.kt, CommandDto.kt}`
+  - `app/android/app/src/main/assets/maps/salon_estaciones_3x4.json` (copia exacta de `software/core_control/maps/salon_estaciones_3x4.json`)
+  - `app/android/app/src/main/assets/maps/salon_pupitres_3x4.json` (copia exacta de `software/core_control/maps/salon_pupitres_3x4.json`)
+  - `app/android/app/src/main/java/com/ajv/robotcontrol/data/model/{FloorplanDto.kt, TelemetryDto.kt, CommandDto.kt}` (incluyendo `FurnitureDto` y `DoorDto` opcionales con defecto `emptyList()`)
   - `app/android/app/src/main/java/com/ajv/robotcontrol/data/repository/FloorplanRepository.kt`
   - `app/android/app/src/main/java/com/ajv/robotcontrol/domain/geometry/WorldCanvasMapper.kt`
   - `app/android/app/src/test/java/com/ajv/robotcontrol/WorldCanvasMapperTest.kt`
@@ -75,7 +77,7 @@ Este documento define el flujo **Organic Driven Development (ODD)** que debe seg
   - `app/android/app/src/main/java/com/ajv/robotcontrol/ui/map/{MapScreen.kt, MapViewModel.kt, MapUiState.kt}`
 - **Riesgo:** `high` *(seguridad operativa de `E-STOP` y precisión de coordenadas al tocar el croquis)*.
 - **Criterios de aceptación:**
-  - Dibuja paredes fijas (`#111111`), grilla `0.5 m` (`#C8C8C0`), `waypoints`, obstáculos aprendidos (`learned_obstacles`), estela (`trail`), ruta `A*` (`#B87333`) y robot proporcional (`14.9 × 15.0 cm`) con flecha de orientación.
+  - Dibuja paredes fijas (`#111111`), mobiliario de referencia opcional `furniture` (contorno discontinuo `#555552`, relleno `#E3E3DD`), puertas `doors`, grilla `0.5 m` (`#C8C8C0`), `waypoints`, obstáculos aprendidos en vivo (`learned_obstacles`), estela (`trail`), ruta `A*` (`#B87333`) y robot proporcional (`14.9 × 15.0 cm`) con flecha de orientación.
   - Toque en waypoint o punto libre muestra confirmación breve / envía `SET_GOAL`.
   - Gestos `pan` y `pinch zoom` sin bloquear el botón `E-STOP`.
 - **Verificación:** `./gradlew :app:testDebugUnitTest` + `./gradlew :app:assembleDebug` + `compose-preview` de `MapScreenPreview`.

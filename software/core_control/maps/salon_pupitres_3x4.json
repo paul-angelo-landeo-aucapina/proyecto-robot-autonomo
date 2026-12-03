@@ -1,0 +1,56 @@
+{
+  "map_id": "salon_pupitres_3x4",
+  "name": "Salon 3x4m - 4 Columnas de Pupitres y Mesa Docente",
+  "resolution_m": 0.05,
+  "bounds_m": {
+    "width": 3.0,
+    "height": 4.0
+  },
+  "origin": {
+    "x": 2.55,
+    "y": 0.50,
+    "theta_deg": 90.0
+  },
+  "walls": [
+    { "x1": 0.0, "y1": 0.0, "x2": 3.0, "y2": 0.0 },
+    { "x1": 3.0, "y1": 0.0, "x2": 3.0, "y2": 4.0 },
+    { "x1": 3.0, "y1": 4.0, "x2": 0.0, "y2": 4.0 },
+    { "x1": 0.0, "y1": 4.0, "x2": 0.0, "y2": 0.0 }
+  ],
+  "doors": [
+    { "id": "PUERTA", "x1": 2.20, "y1": 0.0, "x2": 2.90, "y2": 0.0, "swing_dir": "in" }
+  ],
+  "furniture": [
+    { "id": "C1_D1", "label": "C1", "x": 0.05, "y": 3.28, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C1_D2", "label": "C1", "x": 0.05, "y": 2.66, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C1_D3", "label": "C1", "x": 0.05, "y": 2.04, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C1_D4", "label": "C1", "x": 0.05, "y": 1.42, "width": 0.30, "height": 0.46, "kind": "desk" },
+
+    { "id": "C2_D1", "label": "C2", "x": 0.77, "y": 3.28, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C2_D2", "label": "C2", "x": 0.77, "y": 2.66, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C2_D3", "label": "C2", "x": 0.77, "y": 2.04, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C2_D4", "label": "C2", "x": 0.77, "y": 1.42, "width": 0.30, "height": 0.46, "kind": "desk" },
+
+    { "id": "C3_D1", "label": "C3", "x": 1.49, "y": 3.28, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C3_D2", "label": "C3", "x": 1.49, "y": 2.66, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C3_D3", "label": "C3", "x": 1.49, "y": 2.04, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C3_D4", "label": "C3", "x": 1.49, "y": 1.42, "width": 0.30, "height": 0.46, "kind": "desk" },
+
+    { "id": "C4_D1", "label": "C4", "x": 2.21, "y": 3.28, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C4_D2", "label": "C4", "x": 2.21, "y": 2.66, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C4_D3", "label": "C4", "x": 2.21, "y": 2.04, "width": 0.30, "height": 0.46, "kind": "desk" },
+    { "id": "C4_D4", "label": "C4", "x": 2.21, "y": 1.42, "width": 0.30, "height": 0.46, "kind": "desk" },
+
+    { "id": "MESA_DOCENTE", "label": "MESA DOCENTE", "x": 0.15, "y": 0.35, "width": 0.90, "height": 0.40, "kind": "teacher_desk" },
+    { "id": "SILLA_DOCENTE", "label": "SILLA", "x": 0.45, "y": 0.10, "width": 0.30, "height": 0.15, "kind": "chair" }
+  ],
+  "waypoints": [
+    { "id": "WP_PUERTA", "label": "PUERTA", "x": 2.55, "y": 0.50 },
+    { "id": "WP_DOCENTE", "label": "MESA DOCENTE", "x": 1.35, "y": 0.55 },
+    { "id": "WP_PASILLO_1", "label": "PASILLO 1", "x": 0.56, "y": 1.15 },
+    { "id": "WP_PASILLO_2", "label": "PASILLO 2", "x": 1.28, "y": 1.15 },
+    { "id": "WP_PASILLO_3", "label": "PASILLO 3", "x": 2.00, "y": 1.15 },
+    { "id": "WP_PASILLO_4", "label": "PASILLO 4", "x": 2.75, "y": 2.50 },
+    { "id": "WP_FONDO_P2", "label": "FONDO PASILLO 2", "x": 1.28, "y": 3.55 }
+  ]
+}

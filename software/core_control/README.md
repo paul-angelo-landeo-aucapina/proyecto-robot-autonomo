@@ -46,12 +46,32 @@ chmod +x software/core_control/deploy/deploy_to_rpi.sh
 ```
 
 ### 3. Preparación única dentro de la Raspberry Pi Zero 2 W
+El runtime NCNN usa directamente `ncnn`, NumPy y OpenCV: no instala
+Ultralytics, Torch ni CUDA. `metadata.yaml`, `model.ncnn.param` y
+`model.ncnn.bin` deben permanecer juntos. El ejemplo Python generado por el
+exportador no se ejecuta en la Pi.
+
+El modelo incluido tiene entrada fija de **256×256**: mantené `--imgsz 256`.
+Se conserva la proporción de imagen con padding y se aplica NMS por clase.
+PT/ONNX siguen disponibles en PC si instalaste Ultralytics por separado;
+esas dependencias no forman parte de `requirements_rpi.txt`.
+
 [`setup_rpi.sh`](deploy/setup_rpi.sh) habilita el UART `/dev/serial0`, instala `python3-picamera2`, crea swap si falta (evita OOM en `512 MB` RAM), arma `.venv_robot` con `--system-site-packages` (para que `Picamera2` sea visible dentro del venv) e instala `requirements_rpi.txt`:
 ```bash
 ssh pi@raspberrypi.local
 chmod +x ~/robot_autonomo/deploy/setup_rpi.sh
 ~/robot_autonomo/deploy/setup_rpi.sh --install-service
 sudo reboot
+```
+
+El instalador requiere Raspberry Pi OS de 64 bits e Internet. Las descargas
+temporales de pip se guardan en la microSD bajo `~/robot_autonomo/`, no en
+`/tmp` (que puede estar en RAM); se eliminan al salir y no se usa caché de pip.
+Esto no elimina cachés ni paquetes de una instalación fallida anterior.
+
+Comprobación local sin hardware:
+```bash
+.venv/bin/python -m unittest discover -s software/core_control/tests -v
 ```
 
 ### 4. Verificación rápida de hardware en la Pi

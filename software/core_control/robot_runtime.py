@@ -32,8 +32,9 @@ DEFAULT_NAV_POLICY_PATH = (
 class SimulatedRobotLink:
     """Lightweight kinematic + ToF simulator for testing without ESP32 hardware."""
 
-    def __init__(self, floorplan: FloorplanMap) -> None:
+    def __init__(self, floorplan: FloorplanMap, use_furniture_obstacles: bool = True) -> None:
         self.floorplan = floorplan
+        self.use_furniture_obstacles = use_furniture_obstacles
         ox, oy, odeg = floorplan.origin
         self.x = ox
         self.y = oy
@@ -63,7 +64,12 @@ class SimulatedRobotLink:
         self.theta_rad = _wrap_angle(self.theta_rad + omega * dt_sec)
         nx = self.x + v_lin * math.cos(self.theta_rad) * dt_sec
         ny = self.y + v_lin * math.sin(self.theta_rad) * dt_sec
-        if not self.floorplan.is_near_static_wall(nx, ny, margin_m=0.10):
+        blocked_by_wall = self.floorplan.is_near_static_wall(nx, ny, margin_m=0.10)
+        blocked_by_furniture = (
+            self.use_furniture_obstacles
+            and self.floorplan.is_inside_furniture(nx, ny, margin_m=0.10)
+        )
+        if not blocked_by_wall and not blocked_by_furniture:
             self.x, self.y = nx, ny
 
         front_mm = self._sense_range_mm(self.theta_rad)
@@ -72,6 +78,10 @@ class SimulatedRobotLink:
 
     def _sense_range_mm(self, angle_rad: float) -> int:
         best_m = self.floorplan.raycast_static_wall(self.x, self.y, angle_rad, max_range_m=2.0)
+        if self.use_furniture_obstacles:
+            furn_m = self.floorplan.raycast_furniture(self.x, self.y, angle_rad, max_range_m=2.0)
+            if furn_m is not None and (best_m is None or furn_m < best_m):
+                best_m = furn_m
         dx = math.cos(angle_rad)
         dy = math.sin(angle_rad)
         for ox, oy, rad in self.sim_obstacles:
@@ -102,6 +112,7 @@ class RobotControllerCore:
         baudrate: int = 115200,
         nav_mode: str = "astar",
         rl_navigator: Optional[RLNavigator] = None,
+        sim_use_furniture: bool = True,
     ) -> None:
         self.floorplan = floorplan
         self.detector = detector
@@ -130,7 +141,11 @@ class RobotControllerCore:
         self.detections: List[Detection] = []
         self._last_replan_ts: float = 0.0
 
-        self.sim_link = SimulatedRobotLink(floorplan) if sim_mode else None
+        self.sim_link = (
+            SimulatedRobotLink(floorplan, use_furniture_obstacles=sim_use_furniture)
+            if sim_mode
+            else None
+        )
         self.ser = None
         if not sim_mode and serial is not None:
             try:
@@ -431,6 +446,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ws-host", type=str, default="0.0.0.0", help="WebSocket bind host")
     parser.add_argument("--ws-port", type=int, default=8765, help="WebSocket port for Kotlin app")
     parser.add_argument("--sim", action="store_true", help="Run with built-in kinematic/ToF simulation")
+    parser.add_argument(
+        "--sim-empty",
+        action="store_true",
+        help="Ignore map furniture in --sim mode to test an empty perimeter",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Run one offline verification step and exit")
     return parser.parse_args()
 
@@ -458,6 +478,7 @@ def main() -> None:
         serial_port=args.port_uart,
         nav_mode=args.nav_mode,
         rl_navigator=rl_nav,
+        sim_use_furniture=not args.sim_empty,
     )
 
     if args.dry_run:

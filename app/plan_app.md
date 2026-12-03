@@ -97,6 +97,8 @@ La app se organiza en **3 pantallas simples** accesibles desde una barra inferio
 - **Cabecera (Riel técnico):** Píldoras de estado (`LINK`, `MODO`, `BAT %`) + lectura grande en fuente pixel de coordenadas actuales `X / Y / θ`.
 - **Lienzo Central (`~60%` de altura): Croquis Interactivo (`Compose Canvas`):**
   - **Paredes fijas del edificio:** Líneas sólidas `#111111` (`2.5.dp – 3.dp`).
+  - **Mobiliario de referencia (`furniture`, opcional):** Contornos rectangulares discontinuos finos (`1.dp`, `#555552` o `#C8C8C0`) con relleno sutil `#E3E3DD` (sin bloquear la vista ni confundirse con paredes), etiquetados en `Space Grotesk` (`P1`, `MESA CENTRAL`, `C1..C4`, `MESA DOCENTE`) para ubicar dónde deberían estar las mesas mientras el robot descubre obstáculos reales en vivo.
+  - **Puertas (`doors`, opcional):** Marca de apertura con arco fino `1.dp` (`#555552`) en el vano correspondiente.
   - **Grilla métrica (`0.5 m`):** Líneas finas `#C8C8C0` (`0.75.dp`).
   - **Puntos nombrados (`waypoints`):** Cuadrados huecos con etiqueta (`A1 RECEPCION`, `B2 PASILLO`).
   - **Obstáculos aprendidos:** Celdas o círculos con trama pixelada/rayada en `#111111` semitransparente o `#C93B2B` según confianza.
@@ -132,7 +134,9 @@ app/android/
 │       ├── AndroidManifest.xml
 │       ├── assets/
 │       │   └── maps/
-│       │       └── edificio_demo.json
+│       │       ├── edificio_demo.json
+│       │       ├── salon_estaciones_3x4.json
+│       │       └── salon_pupitres_3x4.json
 │       ├── res/
 │       │   ├── font/                  # silkscreen_*.ttf, space_grotesk_*.ttf, jetbrains_mono_*.ttf
 │       │   └── xml/network_security_config.xml
@@ -156,26 +160,32 @@ app/android/
 
 ## 6. Contrato de Datos (WebSocket + Croquis JSON)
 
-### 6.1 Formato de Croquis del Edificio (`edificio_demo.json`)
-Coordenadas en **metros** respecto a un origen `(0.0, 0.0)` conocido del piso:
+### 6.1 Formato de Croquis del Edificio (`edificio_demo.json`, `salon_estaciones_3x4.json`, `salon_pupitres_3x4.json`)
+Coordenadas en **metros** respecto a un origen `(0.0, 0.0)` conocido del piso. Los campos `doors` y `furniture` son opcionales (valor por defecto `[]`) y funcionan como referencia visual en el lienzo sin pre-bloquear el interior en `FloorplanMap` (el robot descubre obstáculos en el camino):
 ```json
 {
-  "map_id": "piso_1_lab",
-  "name": "Edificio Principal - Planta 1",
+  "map_id": "salon_estaciones_3x4",
+  "name": "Salon 3x4m - Estaciones P1-P5 y Mesa Central",
   "resolution_m": 0.05,
-  "bounds_m": { "width": 12.0, "height": 8.0 },
-  "origin": { "x": 1.0, "y": 1.0, "theta_deg": 0.0 },
+  "bounds_m": { "width": 3.0, "height": 4.0 },
+  "origin": { "x": 2.45, "y": 0.50, "theta_deg": 90.0 },
   "walls": [
-    { "x1": 0.0, "y1": 0.0, "x2": 12.0, "y2": 0.0 },
-    { "x1": 12.0, "y1": 0.0, "x2": 12.0, "y2": 8.0 },
-    { "x1": 12.0, "y1": 8.0, "x2": 0.0, "y2": 8.0 },
-    { "x1": 0.0, "y1": 8.0, "x2": 0.0, "y2": 0.0 },
-    { "x1": 4.5, "y1": 0.0, "x2": 4.5, "y2": 5.2 }
+    { "x1": 0.0, "y1": 0.0, "x2": 3.0, "y2": 0.0 },
+    { "x1": 3.0, "y1": 0.0, "x2": 3.0, "y2": 4.0 },
+    { "x1": 3.0, "y1": 4.0, "x2": 0.0, "y2": 4.0 },
+    { "x1": 0.0, "y1": 4.0, "x2": 0.0, "y2": 0.0 }
+  ],
+  "doors": [
+    { "id": "PUERTA", "x1": 2.15, "y1": 0.0, "x2": 2.85, "y2": 0.0, "swing_dir": "in" }
+  ],
+  "furniture": [
+    { "id": "P1", "label": "P1", "x": 0.05, "y": 3.20, "width": 0.40, "height": 0.65, "kind": "desk" },
+    { "id": "MESA_CENTRAL", "label": "MESA CENTRAL", "x": 1.00, "y": 1.35, "width": 0.60, "height": 1.60, "kind": "table" }
   ],
   "waypoints": [
-    { "id": "P1", "label": "ENTRADA", "x": 1.0, "y": 1.0 },
-    { "id": "P2", "label": "PASILLO", "x": 3.5, "y": 6.5 },
-    { "id": "P3", "label": "LABORATORIO", "x": 8.5, "y": 4.0 }
+    { "id": "WP_PUERTA", "label": "PUERTA", "x": 2.45, "y": 0.50 },
+    { "id": "WP_P1", "label": "P1", "x": 0.72, "y": 3.52 },
+    { "id": "WP_CENTRAL", "label": "MESA CENTRAL", "x": 1.88, "y": 2.15 }
   ]
 }
 ```

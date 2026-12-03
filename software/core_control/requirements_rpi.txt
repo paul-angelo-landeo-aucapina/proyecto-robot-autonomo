@@ -3,7 +3,7 @@ numpy>=1.24.0
 pyserial>=3.5
 websockets>=12.0
 opencv-python-headless>=4.8.0
-ultralytics>=8.3.0
+PyYAML>=6.0
 ncnn>=1.0.20240820
 # En Raspberry Pi OS instalar Picamera2 desde apt para mejor compatibilidad CSI-2:
 # sudo apt install -y python3-picamera2
