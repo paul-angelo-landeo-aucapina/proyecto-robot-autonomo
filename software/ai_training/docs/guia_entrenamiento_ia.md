@@ -107,11 +107,28 @@ Una vez completado el entrenamiento:
      ```bash
      python software/ai_training/training/03_optimize_export.py --weights yolo11n.pt --format ncnn --imgsz 256 --output-dir software/core_control/models/yolo11n_ncnn_model
      ```
-   - Ruta con fine-tuning desde altura de robot:
-     ```bash
-     python software/ai_training/training/01_dataset_collector.py --preset indoor --output-dir ./dataset_indoor
-     python software/ai_training/training/02_train_yolo_person.py --data ./dataset_indoor/data.yaml --imgsz 256 --export-ncnn
-     ```
+   - Ruta recomendada en PC con el orquestador único (`run_pc_pipeline.py`, 14 clases incluyendo `11: shoe`, `12: leg`, `13: hand`):
+     1. Consultar estado actual e inicializar la estructura `datasets/`:
+        ```bash
+        python software/ai_training/training/run_pc_pipeline.py status
+        ```
+     2. Descargar datasets públicos selectivos (COCO 2017 indoor + Open Images `shoe`/`leg`/`hand`, o `--skip-coco` si ya descargaste COCO):
+        ```bash
+        python software/ai_training/training/run_pc_pipeline.py prepare
+        ```
+     3. Capturar sesiones propias con la cámara del robot usando `YOLOWorld` en vivo (detecta `shoe`, `leg`, `hand`, `person`, etc.):
+        ```bash
+        python software/ai_training/training/01_dataset_collector.py --preset indoor --output-dir datasets/raw/robot_captures --session-id salon_dia_01 --allow-unlabeled
+        python software/ai_training/training/run_pc_pipeline.py autolabel-robot
+        ```
+     4. Ensamblar dataset balanceado por sesión y auditar (`datasets/ready/indoor_v1/audit_preview.jpg`):
+        ```bash
+        python software/ai_training/training/run_pc_pipeline.py build
+        ```
+     5. Entrenar en 2 etapas y exportar a NCNN (`256×256`) validado para la Raspberry Pi Zero 2 W:
+        ```bash
+        python software/ai_training/training/run_pc_pipeline.py train-export
+        ```
 
 3. **Ejecución en Raspberry Pi Zero 2 W (modo híbrido con aprendizaje online de sillas y mesas):**
    ```bash

@@ -26,16 +26,25 @@ DEFAULT_INDOOR_CLASSES: Dict[int, str] = {
     63: "laptop",
 }
 
+# Additional custom indoor classes not present in COCO 2017
+EXTRA_INDOOR_NAMES: Tuple[str, ...] = ("shoe", "leg", "hand")
+
 # Approximate real-world object heights (meters) for monocular range estimation
 CLASS_HEIGHT_M: Dict[str, float] = {
     "person": 1.65,
     "chair": 0.85,
     "couch": 0.80,
     "potted_plant": 0.70,
+    "bed": 0.60,
     "dining_table": 0.75,
+    "tv": 0.55,
     "suitcase": 0.60,
     "backpack": 0.45,
     "bottle": 0.25,
+    "laptop": 0.25,
+    "shoe": 0.14,
+    "leg": 0.80,
+    "hand": 0.18,
     "obstacle": 0.50,
 }
 
@@ -180,6 +189,9 @@ class VisionDetector:
         canonical_by_norm = {
             name.lower().replace(" ", "_"): name for name in self.target_classes.values()
         }
+        if self.target_classes is DEFAULT_INDOOR_CLASSES:
+            for extra in EXTRA_INDOOR_NAMES:
+                canonical_by_norm.setdefault(extra, extra)
         matched: Dict[int, str] = {}
         for cid, cname in model_names.items():
             norm = str(cname).strip().lower().replace(" ", "_")

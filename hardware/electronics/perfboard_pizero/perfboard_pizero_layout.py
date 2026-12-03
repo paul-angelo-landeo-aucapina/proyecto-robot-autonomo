@@ -84,9 +84,9 @@ def build_design():
         ("23", "D5", "MOT_PWMB"),
         ("24", "TX2", "ESP_UART2_TX"),
         ("25", "RX2", "ESP_UART2_RX"),
-        ("26", "D4", "I2C1_SDA"),
-        ("27", "D2", "I2S_WS"),
-        ("28", "D15", "I2S_SCK"),
+        ("26", "D4", "NC"),
+        ("27", "D2", "NC"),
+        ("28", "D15", "NC"),
         ("29", "GND", "DGND"),
         ("30", "3V3", "+3V3"),
     ]
@@ -96,7 +96,7 @@ def build_design():
     u1_bot_1_to_15 = [
         ("1", "EN", "NC"),
         ("2", "VP", "EXP_GPIO36_VP"),
-        ("3", "VN", "I2S_SD"),
+        ("3", "VN", "NC"),
         ("4", "D34", "VBAT_ADC"),
         ("5", "D35", "IMU_INT"),
         ("6", "D32", "TOF_XSHUT_L"),
@@ -104,7 +104,7 @@ def build_design():
         ("8", "D25", "MOT_STBY"),
         ("9", "D26", "MOT_BIN1"),
         ("10", "D27", "MOT_BIN2"),
-        ("11", "D14", "I2C1_SCL"),
+        ("11", "D14", "NC"),
         ("12", "D12", "NC_BOOT"),
         ("13", "D13", "EXP_GPIO13"),
         ("14", "GND", "DGND"),
@@ -265,7 +265,7 @@ def build_design():
     boxes.append(ComponentBox("J4", "J4 MOT_R", 39.1, 23.2, 42.9, 25.4, "#9333ea"))
 
     # -----------------------------------------------------------------------
-    # 5. Sensors, VBAT Divider, UART2 Protection, I2C Pull-ups, OLED & Mic
+    # 5. Sensors, VBAT Divider, UART2 Protection & I2C0 Pull-ups (OLED & INMP441 de-scoped)
     # -----------------------------------------------------------------------
     # J6: Rear ToF VL53L0X (1x5 header, Rear Top Left, clear of ESP32 antenna)
     for i, (lbl, net) in enumerate(
@@ -315,17 +315,12 @@ def build_design():
     add_pin("C5", "1", "C5+", "+3V3", 16, 1)
     add_pin("C5", "2", "C5-", "DGND", 16, 3)
 
-    # R1..R4: 4.7k I2C Pull-ups (Cols 43..45, Rows 15..18 — leaving Row 14 clear for DGND trunk)
+    # R1..R2: 4.7k I2C0 Pull-ups (Cols 43..45, Rows 15..16 — leaving Row 14 clear for DGND trunk)
     for idx, (rref, net, rr) in enumerate(
-        [("R1", "I2C0_SDA", 15), ("R2", "I2C0_SCL", 16), ("R3", "I2C1_SDA", 17), ("R4", "I2C1_SCL", 18)]
+        [("R1", "I2C0_SDA", 15), ("R2", "I2C0_SCL", 16)]
     ):
         add_pin(rref, "1", f"{rref}_3V", "+3V3", 43, rr)
         add_pin(rref, "2", f"{rref}_S", net, 45, rr)
-
-    # J7: Single SSD1306 OLED (0x3C on I2C1, Front Right Col 47, Rows 14..17)
-    for i, (lbl, net) in enumerate([("GND", "DGND"), ("VCC", "+3V3"), ("SCL", "I2C1_SCL"), ("SDA", "I2C1_SDA")]):
-        add_pin("J7", str(i + 1), lbl, net, 47, 14 + i)
-    boxes.append(ComponentBox("J7", "J7 OLED\nI2C1", 46.2, 13.3, 47.9, 17.7, "#059669"))
 
     # J5: Front ToF VL53L0X (0x30 on I2C0, Front Nose Col 47, Rows 19..23)
     for i, (lbl, net) in enumerate(
@@ -334,17 +329,7 @@ def build_design():
         add_pin("J5", str(i + 1), lbl, net, 47, 19 + i)
     boxes.append(ComponentBox("J5", "J5 ToF_FRT\n(0x30)", 46.2, 18.3, 47.9, 23.7, "#0d9488"))
 
-    # U5: INMP441 I2S Mic (Front-Bottom-Right Col 45, Rows 19..24 -> wait put at Col 44, Rows 20..25)
-    # Wait: U2 ends at Col 41, J4 ends at Col 42, so Col 44 Rows 19..24 is clear! Wait: put C9 & D1/R7 there too.
-    for i, (lbl, net) in enumerate(
-        [("SCK", "I2S_SCK"), ("WS", "I2S_WS"), ("SD", "I2S_SD"), ("L/R", "DGND"), ("GND", "DGND"), ("VDD", "+3V3")]
-    ):
-        add_pin("U5", str(i + 1), lbl, net, 44, 19 + i)
-    boxes.append(ComponentBox("U5", "U5 INMP441\nI2S Mic", 43.2, 18.4, 45.2, 24.6, "#be185d"))
-
-    # C9 (100nF near INMP441) + R7 (1k) + D1 (3mm 3V3 LED)
-    add_pin("C9", "1", "C9+", "+3V3", 45, 25)
-    add_pin("C9", "2", "C9-", "DGND", 46, 25)
+    # R7 (1k) + D1 (3mm 3V3 LED)
     add_pin("R7", "1", "R7_3V", "+3V3", 43, 26)
     add_pin("R7", "2", "R7_L", "LED_A", 45, 26)
     add_pin("D1", "2", "D1_A", "LED_A", 45, 27)
@@ -549,7 +534,7 @@ def build_design():
         TraceSegment(
             "DGND",
             "TOP_JUMPER",
-            [(46, 14), (47, 14), (47, 20), (46, 20), (44, 22), (44, 23), (46, 25), (47, 27)],
+            [(46, 14), (46, 20), (47, 20), (47, 27)],
             "#3b82f6",
             2.4,
         )
@@ -557,11 +542,9 @@ def build_design():
 
     # Top-side Insulated Signal & +3V3 Jumpers (AWG 24-26)
     signal_routes = [
-        ("+3V3", [(18, 10), (19, 10), (16, 1), (9, 2), (1, 2), (18, 1), (35, 21), (43, 15), (43, 16), (43, 17), (43, 18), (47, 15), (47, 19), (44, 24), (45, 25), (43, 26)], "#10b981", "+3.3V Lógica"),
+        ("+3V3", [(18, 10), (19, 10), (16, 1), (9, 2), (1, 2), (18, 1), (35, 21), (43, 15), (43, 16), (47, 19), (43, 26)], "#10b981", "+3.3V Lógica"),
         ("I2C0_SCL", [(5, 10), (5, 8), (18, 3), (1, 4), (45, 16), (47, 21)], "#06b6d4", "I2C0 (Sensores)"),
         ("I2C0_SDA", [(8, 10), (8, 8), (18, 4), (1, 5), (45, 15), (47, 22)], "#0891b2"),
-        ("I2C1_SCL", [(14, 20), (14, 21), (45, 18), (47, 16)], "#14b8a6", "I2C1 (OLED 0x3C)"),
-        ("I2C1_SDA", [(14, 10), (14, 9), (45, 17), (47, 17)], "#0d9488"),
         ("ESP_UART2_TX", [(12, 10), (11, 6)], "#6366f1", "UART2 (330R)"),
         ("PI_UART_RX", [(14, 6), (29, 2)], "#6366f1"),
         ("PI_UART_TX", [(28, 2), (14, 5)], "#818cf8"),
@@ -582,9 +565,6 @@ def build_design():
         ("IMU_INT", [(18, 8), (8, 20)], "#ec4899"),
         ("TOF_XSHUT_L", [(9, 20), (9, 22), (47, 23)], "#0d9488"),
         ("TOF_XSHUT_R", [(10, 20), (1, 6)], "#0d9488"),
-        ("I2S_SCK", [(16, 10), (44, 19)], "#f43f5e", "INMP441 I2S"),
-        ("I2S_WS", [(15, 10), (44, 20)], "#f43f5e"),
-        ("I2S_SD", [(6, 20), (44, 21)], "#f43f5e"),
         ("EXP_GPIO13", [(16, 20), (11, 2)], "#64748b"),
         ("EXP_GPIO36_VP", [(5, 20), (12, 2)], "#64748b"),
         ("PI_GPIO17", [(30, 3), (13, 2)], "#64748b"),
@@ -611,7 +591,7 @@ def validate_design(pins: list[PinNode], boxes: list[ComponentBox], traces: list
     assert not dups, f"Hole pin collision detected: {dups}"
 
     # 2. Verify active module courtyards do not collide with each other
-    major_modules = [b for b in boxes if b.ref in ("U1", "U6", "U2", "U3", "U4", "U5", "J1", "J2", "F1", "J3", "J4", "J5", "J6", "J7", "J9")]
+    major_modules = [b for b in boxes if b.ref in ("U1", "U6", "U2", "U3", "U4", "J1", "J2", "F1", "J3", "J4", "J5", "J6", "J9")]
     for i in range(len(major_modules)):
         for j in range(i + 1, len(major_modules)):
             a, b = major_modules[i], major_modules[j]
@@ -839,10 +819,8 @@ def render_svg(
             ("#3b82f6", "DGND hacia periféricos"),
             ("#10b981", "+3.3V lógica y sensores"),
             ("#06b6d4", "I2C0 (MPU6050 + 2x ToF)"),
-            ("#14b8a6", "I2C1 (1x OLED SSD1306)"),
             ("#6366f1", "UART2 (330R ESP ↔ Pi)"),
             ("#a855f7", "TB6612FNG PWM/Dir/STBY"),
-            ("#f43f5e", "INMP441 I2S (SCK/WS/SD)"),
             ("#eab308", "VBAT_ADC (Divisor GPIO34)"),
         ]
     )

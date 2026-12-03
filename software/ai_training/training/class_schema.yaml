@@ -1,0 +1,86 @@
+# Canonical 12-class indoor taxonomy for robot vision (YOLOv11n -> NCNN 256x256)
+names:
+  0: person
+  1: backpack
+  2: suitcase
+  3: bottle
+  4: chair
+  5: couch
+  6: potted_plant
+  7: bed
+  8: dining_table
+  9: tv
+  10: laptop
+  11: shoe
+  12: leg
+  13: hand
+
+aliases:
+  "dining table": dining_table
+  "potted plant": potted_plant
+  "persona_suelo": person
+  "persona": person
+  "personas": person
+  "human": person
+  "pedestrian": person
+  "silla": chair
+  "silla_pata": chair
+  "sofa": couch
+  "couch_chair": couch
+  "tvmonitor": tv
+  "tv_monitor": tv
+  "television": tv
+  "laptop_computer": laptop
+  "zapato": shoe
+  "zapatos": shoe
+  "shoes": shoe
+  "sneaker": shoe
+  "sneakers": shoe
+  "footwear": shoe
+  "boot": shoe
+  "boots": shoe
+  "human leg": leg
+  "human_leg": leg
+  "pierna": leg
+  "piernas": leg
+  "legs": leg
+  "human hand": hand
+  "human_hand": hand
+  "mano": hand
+  "manos": hand
+  "hands": hand
+
+coco_id_to_canonical:
+  0: 0    # person
+  24: 1   # backpack
+  28: 2   # suitcase
+  39: 3   # bottle
+  56: 4   # chair
+  57: 5   # couch
+  58: 6   # potted_plant
+  59: 7   # bed
+  60: 8   # dining_table
+  62: 9   # tv
+  63: 10  # laptop
+
+reference_heights_m:
+  person: 1.65
+  chair: 0.85
+  couch: 0.80
+  potted_plant: 0.70
+  bed: 0.60
+  dining_table: 0.75
+  tv: 0.55
+  suitcase: 0.60
+  backpack: 0.45
+  bottle: 0.25
+  laptop: 0.25
+  shoe: 0.14
+  leg: 0.80
+  hand: 0.18
+
+open_vocab_prompts:
+  dining_table: "dining table"
+  potted_plant: "potted plant"
+  leg: "human leg"
+  hand: "human hand"

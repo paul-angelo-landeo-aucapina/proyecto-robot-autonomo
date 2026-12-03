@@ -14,6 +14,14 @@ runs_*/
 *.tfevents.*
 .pytest_cache/
 
+# Datasets & YOLO training weights/outputs
+datasets/
+dataset_indoor/images/
+dataset_indoor/labels/
+entrenamiento_yolo_robot/
+*.pt
+!yolo11n.pt
+
 # Local developer overrides & environment variables
 .env
 .env.local

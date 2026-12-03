@@ -1,0 +1,55 @@
+# PC-side hybrid dataset preparation, training, and NCNN export configuration
+datasets_root: datasets
+ready_dir: datasets/ready/indoor_v1
+sync_data_yaml: dataset_indoor/data.yaml
+
+public_sources:
+  coco:
+    enabled: true
+    max_per_class: 1200
+    bg_limit: 150
+    repeat: 1
+    cap_in_build: 1200
+    workers: 8
+  openimages_shoe:
+    enabled: true
+    max_images: 1200
+    repeat: 2
+    cap_in_build: 0
+    workers: 8
+  openimages_leg:
+    enabled: true
+    max_images: 1200
+    repeat: 2
+    cap_in_build: 0
+    workers: 8
+  openimages_hand:
+    enabled: true
+    max_images: 1200
+    repeat: 2
+    cap_in_build: 0
+    workers: 8
+  extra_zips: []
+
+robot_captures:
+  raw_dir: datasets/raw/robot_captures
+  teacher_weights: yolov8s-worldv2.pt
+  open_vocab: true
+  conf: 0.35
+  repeat: 3
+
+build:
+  val_ratio: 0.15
+  test_ratio: 0.10
+  seed: 42
+  link_mode: hardlink
+
+train:
+  base_model: yolo11n.pt
+  imgsz: 256
+  batch: 16
+  stage1_epochs: 40
+  stage2_epochs: 20
+  project: entrenamiento_yolo_robot
+  name: detector_robot_indoor
+  ncnn_output_dir: software/core_control/models/yolo11n_ncnn_model
