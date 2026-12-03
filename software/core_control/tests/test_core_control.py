@@ -22,6 +22,8 @@ from vision_detector import Detection, VisionDetector
 
 DEMO_MAP = CORE_DIR / "maps" / "edificio_demo.json"
 SALON_MAP = CORE_DIR / "maps" / "salon_4x4.json"
+ESTACIONES_3X4_MAP = CORE_DIR / "maps" / "salon_estaciones_3x4.json"
+PUPITRES_3X4_MAP = CORE_DIR / "maps" / "salon_pupitres_3x4.json"
 
 
 class CoreControlTests(unittest.TestCase):
@@ -227,6 +229,85 @@ class CoreControlTests(unittest.TestCase):
             resolved,
             {0: "person", 1: "chair", 2: "dining_table", 3: "potted_plant"},
         )
+
+    def test_3x4_salons_keep_interior_free_and_isolate_tof_wall_raycast(self) -> None:
+        for map_path, expected_furn_min, probe_pt in (
+            (ESTACIONES_3X4_MAP, 8, (1.30, 2.15)),
+            (PUPITRES_3X4_MAP, 18, (0.92, 2.89)),
+        ):
+            fp = FloorplanMap.from_json(map_path)
+            self.assertEqual(fp.width_m, 3.0)
+            self.assertEqual(fp.height_m, 4.0)
+            self.assertEqual(fp.resolution_m, 0.05)
+            self.assertGreaterEqual(len(fp.furniture), expected_furn_min)
+            self.assertEqual(len(fp.doors), 1)
+
+            # Interior desks remain unblocked in static_raw so they are discovered dynamically
+            r, c = fp.world_to_grid(*probe_pt)
+            self.assertFalse(bool(fp.static_raw[r, c]))
+
+            # Every waypoint is in navigable free space outside furniture footprints
+            for wp in fp.waypoints:
+                self.assertFalse(
+                    fp.is_inside_furniture(wp.x, wp.y, margin_m=0.05),
+                    f"Waypoint {wp.id} overlaps furniture in {map_path.name}",
+                )
+
+        fp_est = FloorplanMap.from_json(ESTACIONES_3X4_MAP)
+        wall_dist = fp_est.raycast_static_wall(1.88, 2.15, math.pi, max_range_m=3.0)
+        furn_dist = fp_est.raycast_furniture(1.88, 2.15, math.pi, max_range_m=3.0)
+        self.assertIsNotNone(wall_dist)
+        self.assertIsNotNone(furn_dist)
+        self.assertAlmostEqual(wall_dist, 1.88, places=2)
+        self.assertAlmostEqual(furn_dist, 0.28, places=2)
+
+    def test_sim_discovers_and_avoids_desks_on_3x4_salons(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = FloorplanMap.from_json(ESTACIONES_3X4_MAP, learned_path=Path(tmp) / "est.json")
+            core = RobotControllerCore(
+                floorplan=fp,
+                detector=VisionDetector(mock=True),
+                sim_mode=True,
+                sim_use_furniture=True,
+            )
+            # Start facing -X directly across MESA_CENTRAL toward P3
+            core.localizer.set_pose(2.05, 2.15, 180.0, current_imu_deg=0.0)
+            core.sim_link.x, core.sim_link.y, core.sim_link.theta_rad = 2.05, 2.15, math.pi
+
+            ack = core.handle_app_command({"cmd": "SET_GOAL", "x": 0.72, "y": 1.92, "label": "P3"})
+            self.assertTrue(ack["ok"])
+
+            for _ in range(50):
+                core.step(0.1)
+                self.assertFalse(
+                    fp.is_inside_furniture(core.sim_link.x, core.sim_link.y, margin_m=0.02)
+                )
+
+            self.assertGreaterEqual(len(fp.learned_obstacles), 1)
+            self.assertTrue(any(obs.hits >= 2 for obs in fp.learned_obstacles))
+
+            # Verify A* still connects origin to every waypoint after learning obstacle(s)
+            planner = AStarPlanner(fp)
+            ox, oy, _ = fp.origin
+            for wp in fp.waypoints:
+                path = planner.plan((ox, oy), (wp.x, wp.y))
+                self.assertGreaterEqual(len(path), 1, f"No path to {wp.label}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fp_pup = FloorplanMap.from_json(PUPITRES_3X4_MAP, learned_path=Path(tmp) / "pup.json")
+            core_pup = RobotControllerCore(
+                floorplan=fp_pup,
+                detector=VisionDetector(mock=True),
+                sim_mode=True,
+                sim_use_furniture=True,
+            )
+            ack = core_pup.handle_app_command({"cmd": "SET_GOAL", "x": 1.28, "y": 3.55, "label": "FONDO PASILLO 2"})
+            self.assertTrue(ack["ok"])
+            for _ in range(30):
+                core_pup.step(0.1)
+                self.assertFalse(
+                    fp_pup.is_inside_furniture(core_pup.sim_link.x, core_pup.sim_link.y, margin_m=0.02)
+                )
 
 
 if __name__ == "__main__":

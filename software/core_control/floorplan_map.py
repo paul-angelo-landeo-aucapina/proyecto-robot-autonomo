@@ -33,6 +33,31 @@ class Waypoint:
 
 
 @dataclass
+class FurnitureRect:
+    """Axis-aligned rectangular furniture footprint (desks/tables) in world meters."""
+
+    id: str
+    label: str
+    x: float
+    y: float
+    width: float
+    height: float
+    kind: str = "desk"
+
+
+@dataclass
+class DoorSegment:
+    """Door opening marker along a perimeter wall in world meters."""
+
+    id: str
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    swing_dir: str = "in"
+
+
+@dataclass
 class LearnedObstacle:
     """Dynamic obstacle discovered by ToF or camera during robot operation."""
 
@@ -68,6 +93,8 @@ class FloorplanMap:
         waypoints: List[Waypoint],
         robot_radius_m: float = 0.12,
         learned_path: Optional[Path] = None,
+        furniture: Optional[List[FurnitureRect]] = None,
+        doors: Optional[List[DoorSegment]] = None,
     ) -> None:
         self.map_id = map_id
         self.name = name
@@ -77,6 +104,8 @@ class FloorplanMap:
         self.origin = origin
         self.walls = walls
         self.waypoints = waypoints
+        self.furniture: List[FurnitureRect] = list(furniture or [])
+        self.doors: List[DoorSegment] = list(doors or [])
         self.robot_radius_m = float(robot_radius_m)
         self.learned_path = learned_path
 
@@ -104,6 +133,29 @@ class FloorplanMap:
         org = data.get("origin", {"x": 0.5, "y": 0.5, "theta_deg": 0.0})
         walls = [WallSegment(**w) for w in data.get("walls", [])]
         waypoints = [Waypoint(**wp) for wp in data.get("waypoints", [])]
+        furniture = [
+            FurnitureRect(
+                id=str(item["id"]),
+                label=str(item.get("label", item["id"])),
+                x=float(item["x"]),
+                y=float(item["y"]),
+                width=float(item["width"]),
+                height=float(item["height"]),
+                kind=str(item.get("kind", "desk")),
+            )
+            for item in data.get("furniture", [])
+        ]
+        doors = [
+            DoorSegment(
+                id=str(item["id"]),
+                x1=float(item["x1"]),
+                y1=float(item["y1"]),
+                x2=float(item["x2"]),
+                y2=float(item["y2"]),
+                swing_dir=str(item.get("swing_dir", "in")),
+            )
+            for item in data.get("doors", [])
+        ]
         return cls(
             map_id=data.get("map_id", "default_map"),
             name=data.get("name", "Building Floorplan"),
@@ -115,6 +167,8 @@ class FloorplanMap:
             waypoints=waypoints,
             robot_radius_m=robot_radius_m,
             learned_path=learned_path,
+            furniture=furniture,
+            doors=doors,
         )
 
     def world_to_grid(self, x: float, y: float) -> Tuple[int, int]:
@@ -172,6 +226,16 @@ class FloorplanMap:
         """Return True if (x, y) lies within margin_m of any fixed wall segment."""
         for w in self.walls:
             if _point_segment_distance(x, y, w.x1, w.y1, w.x2, w.y2) <= margin_m:
+                return True
+        return False
+
+    def is_inside_furniture(self, x: float, y: float, margin_m: float = 0.0) -> bool:
+        """Return True if (x, y) falls within any furniture footprint expanded by margin_m."""
+        for f in self.furniture:
+            if (
+                (f.x - margin_m) <= x <= (f.x + f.width + margin_m)
+                and (f.y - margin_m) <= y <= (f.y + f.height + margin_m)
+            ):
                 return True
         return False
 
@@ -279,6 +343,21 @@ class FloorplanMap:
                     best_t = t
         return best_t
 
+    def raycast_furniture(
+        self, x: float, y: float, angle_rad: float, max_range_m: float = 2.0
+    ) -> Optional[float]:
+        """Analytic ray-AABB intersection against reference furniture footprints."""
+        dx = math.cos(angle_rad)
+        dy = math.sin(angle_rad)
+        best_t: Optional[float] = None
+        for f in self.furniture:
+            t_hit = _ray_aabb_distance(
+                x, y, dx, dy, f.x, f.y, f.x + f.width, f.y + f.height, max_range_m
+            )
+            if t_hit is not None and (best_t is None or t_hit < best_t):
+                best_t = t_hit
+        return best_t
+
     def save_learned_obstacles(self) -> None:
         if not self.learned_path:
             return
@@ -306,3 +385,34 @@ def _point_segment_distance(
     proj_x = x1 + t * vx
     proj_y = y1 + t * vy
     return math.hypot(px - proj_x, py - proj_y)
+
+
+def _ray_aabb_distance(
+    ox: float,
+    oy: float,
+    dx: float,
+    dy: float,
+    xmin: float,
+    ymin: float,
+    xmax: float,
+    ymax: float,
+    max_range_m: float,
+) -> Optional[float]:
+    """Return nearest non-negative ray hit distance against an axis-aligned box."""
+    t_min = 0.0
+    t_max = max_range_m
+    for origin, direction, bmin, bmax in ((ox, dx, xmin, xmax), (oy, dy, ymin, ymax)):
+        if abs(direction) < 1e-9:
+            if origin < bmin or origin > bmax:
+                return None
+            continue
+        inv_d = 1.0 / direction
+        t1 = (bmin - origin) * inv_d
+        t2 = (bmax - origin) * inv_d
+        if t1 > t2:
+            t1, t2 = t2, t1
+        t_min = max(t_min, t1)
+        t_max = min(t_max, t2)
+        if t_min > t_max:
+            return None
+    return t_min if 0.0 <= t_min <= max_range_m else None

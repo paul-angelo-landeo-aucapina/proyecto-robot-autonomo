@@ -81,7 +81,9 @@ class NCNNDetector:
             iou = overlap / (areas[i] + areas[rest] - overlap + 1e-7)
             order = rest[(labels[rest] != labels[i]) | (iou <= .7)]
         boxes = boxes[keep]
-        # Use the same rounded padding as the previous scale_boxes path.
-        boxes[:, [0, 2]] = np.clip((boxes[:, [0, 2]] - round(pad_x - .1)) / gain, 0, width)
-        boxes[:, [1, 3]] = np.clip((boxes[:, [1, 3]] - round(pad_y - .1)) / gain, 0, height)
+        # Resize rounds each axis independently; undo its actual gains,
+        # preserving the previous scale_boxes geometry for odd frame sizes.
+        gain_x, gain_y = resized[0] / width, resized[1] / height
+        boxes[:, [0, 2]] = np.clip((boxes[:, [0, 2]] - round(pad_x - .1)) / gain_x, 0, width)
+        boxes[:, [1, 3]] = np.clip((boxes[:, [1, 3]] - round(pad_y - .1)) / gain_y, 0, height)
         return np.column_stack((boxes, scores[keep], labels[keep]))

@@ -68,6 +68,22 @@ class NativeInferenceTests(unittest.TestCase):
         with patch.dict(sys.modules, {"ncnn": self.fake}), self.assertRaises(RuntimeError):
             det.detect(np.zeros((256, 256, 3), np.uint8))
 
+    def test_odd_resize_restores_actual_gain_per_axis(self):
+        self.output[:] = 0
+        self.output[:, 0] = [128, 143, 64, 94, .9, .1, .1]
+        det = self.detector()
+        with patch.dict(sys.modules, {"ncnn": self.fake}):
+            detections = det.detect(np.zeros((241, 319, 3), np.uint8))
+        # Resize rounds to 256x193 with top padding 31. The actual
+        # vertical gain is 193/241, not the nominal horizontal 256/319.
+        self.assertEqual(len(detections), 1)
+        self.assertEqual(detections[0].bbox, (120, 81, 199, 199))
+        from vision_detector import estimate_monocular_distance
+        focal = (319 * .5) / np.tan(np.radians(62.2) * .5)
+        self.assertAlmostEqual(
+            detections[0].dist_est_m, estimate_monocular_distance("person", 118, 241, focal),
+        )
+
     def test_native_empty_predictions_and_load_failure(self):
         det = self.detector()
         self.output[:] = 0
