@@ -1,0 +1,10 @@
+{
+  "added_shoe_images": 0,
+  "added_shoe_boxes": 0,
+  "added_negatives": 0,
+  "skipped": 11,
+  "train_images": 494,
+  "dataset_fotos_shoe_images": 9,
+  "dataset_fotos_negative_images": 9,
+  "preview": "D:\\proyecto-robot-autonomo\\proyecto-robot-autonomo\\work\\fotos_preview"
+}

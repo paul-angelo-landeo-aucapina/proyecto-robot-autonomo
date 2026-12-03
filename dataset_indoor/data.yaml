@@ -1,7 +1,7 @@
-path: /home/paul/Documents/workfiles/proyecto-robot-autonomo/datasets/ready/indoor_v1
+path: .
 train: images/train
 val: images/val
-nc: 14
+nc: 11
 names:
   0: person
   1: backpack
@@ -14,6 +14,3 @@ names:
   8: dining_table
   9: tv
   10: laptop
-  11: shoe
-  12: leg
-  13: hand

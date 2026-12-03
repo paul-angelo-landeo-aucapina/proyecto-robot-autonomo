@@ -7,8 +7,10 @@ Esta guía detalla el flujo de trabajo para entrenar las políticas de control d
 ## 1. Arquitectura de las Políticas de Control
 
 El robot cuenta con dos mecanismos de toma de decisiones:
-1. **Control Reactivo Milimétrico**: Reglas deterministas para evasión rápida ante obstáculos a $<180\text{ mm}$ (zona de frenado) y $<80\text{ mm}$ (parada activa y retroceso durante 250 ms con TB6612FNG).
-2. **Navegación Estabilizada (Heading Hold / DQN)**: Redes neuronales y control PI asistido por sensor inercial MPU6050 para evitar derivas angulares y corregir rumbo en rampas con pendiente de $12.7^\circ$.
+1. **Control Reactivo Milimétrico**: reglas deterministas del firmware para evasión rápida ante obstáculos a $<180\text{ mm}$ (zona de frenado) y $<80\text{ mm}$ (parada activa y retroceso durante 250 ms con TB6612FNG).
+2. **Navegación Estabilizada (Heading Hold / DQN)**: redes neuronales y control PI asistido por sensor inercial MPU6050 para evitar derivas angulares y corregir rumbo en rampas con pendiente de $12.7^\circ$.
+
+> **No confundas estos umbrales con los del modelo ToF de visión.** `tof/tof_model.json` usa `caution_cm ≈ 45–51 cm` y `critical_cm ≈ 25–28 cm` (calibración sintética). El firmware usa 180/80 mm. Son sistemas distintos; unifícalos antes de integrar la visión con los motores. Ver [`GUIA_ENTRENAMIENTO_YOLO.md`](GUIA_ENTRENAMIENTO_YOLO.md), sección 6.
 
 ---
 
@@ -28,14 +30,14 @@ Utiliza la red neuronal Deep Q-Network definida en [`train_point_to_point_rl.py`
      .venv\Scripts\activate
      ```
 
-3. **Lanzar el entrenamiento**:
+2. **Lanzar el entrenamiento**:
    ```bash
    python software/ai_training/training/train_point_to_point_rl.py
    ```
 
-4. **Monitoreo en vivo**:
+3. **Monitoreo en vivo**:
    ```bash
-   tensorboard --logdir ./runs/
+   tensorboard --logdir software/ai_training/runs/
    ```
    Abrir `http://localhost:6006` en el navegador.
 
@@ -43,7 +45,7 @@ Utiliza la red neuronal Deep Q-Network definida en [`train_point_to_point_rl.py`
 
 ## 3. Modalidad B: Entrenamiento Online en Gazebo Sim con ROS 2
 
-Utiliza el simulador de física ODE para interactuar con sensores reales simulados (2x ToF VL53L0X a 50 Hz y MPU6050 a 100 Hz).
+Utiliza el simulador de física ODE para interactuar con sensores simulados (2x ToF VL53L0X a 50 Hz y MPU6050 a 100 Hz). El URDF de simulación expone 2 ToF (`/distance/left`, `/distance/right`); la demo de visión usa 3 zonas (`izquierda`, `centro`, `derecha`) y el firmware real usa 2 (frontal/trasero o 2 frontales). No son el mismo contrato.
 
 ### Comandos de Ejecución
 
@@ -103,32 +105,17 @@ Una vez completado el entrenamiento:
      uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cu132 --no-deps torchvision
      uv pip install --python .venv/bin/python ultralytics opencv-python pyyaml ncnn pnnx onnx onnxruntime pyserial
      ```
-   - Ruta rápida (11 clases de interior listas: `person`, `chair`, `dining_table`, `backpack`, etc.):
+   - Ruta rápida: `yolo11n.pt` es un modelo **COCO de 80 clases**, no un modelo de 11 clases de interior. El runtime filtra las clases de interés (`person`, `chair`, `backpack`, etc.). Para un modelo propio de 11 clases hay que entrenarlo primero:
      ```bash
      python software/ai_training/training/03_optimize_export.py --weights yolo11n.pt --format ncnn --imgsz 256 --output-dir software/core_control/models/yolo11n_ncnn_model
      ```
-   - Ruta recomendada en PC con el orquestador único (`run_pc_pipeline.py`, 14 clases incluyendo `11: shoe`, `12: leg`, `13: hand`):
-     1. Consultar estado actual e inicializar la estructura `datasets/`:
-        ```bash
-        python software/ai_training/training/run_pc_pipeline.py status
-        ```
-     2. Descargar datasets públicos selectivos (COCO 2017 indoor + Open Images `shoe`/`leg`/`hand`, o `--skip-coco` si ya descargaste COCO):
-        ```bash
-        python software/ai_training/training/run_pc_pipeline.py prepare
-        ```
-     3. Capturar sesiones propias con la cámara del robot usando `YOLOWorld` en vivo (detecta `shoe`, `leg`, `hand`, `person`, etc.):
-        ```bash
-        python software/ai_training/training/01_dataset_collector.py --preset indoor --output-dir datasets/raw/robot_captures --session-id salon_dia_01 --allow-unlabeled
-        python software/ai_training/training/run_pc_pipeline.py autolabel-robot
-        ```
-     4. Ensamblar dataset balanceado por sesión y auditar (`datasets/ready/indoor_v1/audit_preview.jpg`):
-        ```bash
-        python software/ai_training/training/run_pc_pipeline.py build
-        ```
-     5. Entrenar en 2 etapas y exportar a NCNN (`256×256`) validado para la Raspberry Pi Zero 2 W:
-        ```bash
-        python software/ai_training/training/run_pc_pipeline.py train-export
-        ```
+     > `03_optimize_export.py` borra `--output-dir` si ya existe. No apuntes a una carpeta activa sin respaldo.
+   - Ruta con fine-tuning desde altura de robot (autoetiquetado COCO; **revisar todas las etiquetas** antes de entrenar):
+     ```bash
+     python software/ai_training/training/01_dataset_collector.py --preset indoor --output-dir ./dataset_indoor
+     python software/ai_training/training/02_train_yolo_person.py --data ./dataset_indoor/data.yaml --imgsz 256 --export-ncnn
+     ```
+     El autoetiquetado COCO no detecta zapatos y puede confundir manos/piernas con personas; `dataset_indoor` no es apto para entrenar sin revisión. Para el detector de zapatos usa `dataset_shoes` y `train_indoor_yolo.py` (ver [`GUIA_ENTRENAMIENTO_YOLO.md`](GUIA_ENTRENAMIENTO_YOLO.md)).
 
 3. **Ejecución en Raspberry Pi Zero 2 W (modo híbrido con aprendizaje online de sillas y mesas):**
    ```bash

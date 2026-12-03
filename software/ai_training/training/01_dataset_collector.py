@@ -2,177 +2,146 @@
 # -*- coding: utf-8 -*-
 """
 =========================================================================================
-MODULO 1: RECOLECTOR POR SESION Y AUTO-ETIQUETADOR DE DATASET PARA ROBOT CARRITO (LINUX)
-Proyecto: Robot Movil Autonomo con Deteccion de Personas y Objetos Bajos (YOLO + RPi/ESP32)
+MODULO 1: RECOLECTOR Y AUTO-ETIQUETADOR DE DATASET PARA ROBOT CARRITO (LINUX / UBUNTU)
+Proyecto: Robot Movil Autonomo con Deteccion de Personas (YOLO + ESP32)
 =========================================================================================
-Mejoras clave:
-  - Organiza cada grabacion en una sesion aislada (`<output-dir>/<session_id>/`) para
-    evitar fuga temporal entre train/val/test (el split se realiza en dataset_manager.py).
-  - Permite guardar muestras negativas/fondo (tecla 'b' o --save-empty-every) y frames
-    sin detecciones (--allow-unlabeled) para etiquetar clases no presentes en COCO (ej. shoe).
-  - Filtra frames casi repetidos cuando el robot esta quieto (--min-frame-diff).
+Funcion:
+  - Adquiere imagenes desde camara USB (/dev/video0), CSI o stream RTSP/HTTP (ESP32-CAM).
+  - Incluye modo de AUTO-ETIQUETADO inteligente con YOLOv8/v11 preentrenado (COCO)
+    para capturar especificamente personas desde la perspectiva rasante del robot (10-20 cm de altura).
+  - Genera la estructura estandar YOLOv8/v11 lista para entrenamiento:
+      dataset/
+      ├── images/ [train, val]
+      ├── labels/ [train, val]
+      └── data.yaml
 =========================================================================================
 """
 
-from __future__ import annotations
-
-import argparse
-import json
-import time
-from datetime import datetime
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
-
+import os
+import sys
 import cv2
+import time
+import yaml
+import argparse
+from pathlib import Path
+from ultralytics import YOLO
 
-from dataset_schema import (
-    ensure_yolo_dirs,
-    frame_mean_diff,
-    load_class_schema,
-    load_teacher_model,
-    resolve_source_class_map,
-    write_data_yaml,
-)
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+INDOOR_COCO_CLASSES = {
+    0: "person",
+    24: "backpack",
+    28: "suitcase",
+    39: "bottle",
+    56: "chair",
+    57: "couch",
+    58: "potted_plant",
+    59: "bed",
+    60: "dining_table",
+    62: "tv",
+    63: "laptop",
+}
 
 
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Recolector por Sesion y Auto-Etiquetador YOLO para Robot Carrito")
-    parser.add_argument("--source", type=str, default="0", help="Indice de camara (0), URL RTSP/HTTP o archivo de video")
-    parser.add_argument("--output-dir", type=str, default="./datasets/raw/robot_captures",
-                        help="Directorio raiz donde se guardan las sesiones capturadas")
-    parser.add_argument("--session-id", type=str, default=None,
-                        help="Nombre de sesion (por defecto session_YYYYMMDD_HHMMSS)")
+def parse_args():
+    parser = argparse.ArgumentParser(description="Recolector y Auto-Etiquetador YOLO para Robot Carrito")
+    parser.add_argument("--source", type=str, default="0", help="Índice de cámara (0 laptop, 1 USB), URL RTSP/HTTP del robot o video")
+    parser.add_argument("--output-dir", type=str, default=str(REPO_ROOT / "dataset_indoor"), help="Directorio destino del dataset")
     parser.add_argument("--preset", type=str, default="indoor", choices=["indoor", "person"],
-                        help="Conjunto de clases: 'indoor' (14 clases canonicas con shoe/leg/hand) o 'person'")
-    parser.add_argument("--classes", type=int, nargs="*", default=None,
-                        help="Lista opcional de IDs COCO para auto-etiquetar")
-    parser.add_argument("--weights", type=str, default="yolov8s-worldv2.pt",
-                        help="Pesos del modelo maestro (yolov8s-worldv2.pt detecta shoe/leg/hand; o yolo11l.pt)")
-    parser.add_argument("--open-vocab", action="store_true",
-                        help="Forzar modo open-vocabulary YOLOWorld (automatico si --weights contiene 'world')")
-    parser.add_argument("--no-auto-label", action="store_true",
-                        help="Capturar imagenes crudas sin modelo de auto-etiquetado")
-    parser.add_argument("--allow-unlabeled", action="store_true",
-                        help="Permitir guardar frames aunque el modelo no detecte nada")
-    parser.add_argument("--conf-thresh", type=float, default=0.30, help="Umbral de confianza para auto-etiquetado")
-    parser.add_argument("--interval", type=float, default=0.5, help="Intervalo minimo en segundos en modo auto")
-    parser.add_argument("--save-empty-every", type=int, default=10,
-                        help="En modo auto, guardar 1 frame negativo de fondo cada N capturas (0 = desactivado)")
-    parser.add_argument("--min-frame-diff", type=float, default=4.0,
-                        help="Diferencia minima promedio [0..255] respecto al ultimo frame guardado (0 = sin filtro)")
-    parser.add_argument("--img-size", type=int, default=640, help="Ancho objetivo de captura (altura proporcional 4:3)")
-    parser.add_argument("--camera-height-cm", type=float, default=15.0, help="Altura de camara en el robot (metadata)")
-    parser.add_argument("--tilt-deg", type=float, default=-10.0, help="Inclinacion de camara en grados (metadata)")
-    parser.add_argument("--lighting", type=str, default="indoor", help="Etiqueta de iluminacion (dia/noche/artificial)")
+                        help="Conjunto de clases: 'indoor' (11 clases con sillas/mesas/personas) o 'person'")
+    parser.add_argument("--classes", type=int, nargs="*", default=None, help="Lista opcional de IDs COCO para auto-etiquetar")
+    parser.add_argument("--weights", type=str, default="yolo11n.pt", help="Pesos base para auto-etiquetado")
+    parser.add_argument("--val-split", type=float, default=0.2, help="Proporcion para conjunto de validacion (0.2 = 20%%)")
+    parser.add_argument("--auto-label", action="store_true", default=True, help="Auto-etiquetar detecciones con YOLO preentrenado")
+    parser.add_argument("--conf-thresh", type=float, default=0.55, help="Umbral de confianza para auto-etiquetado")
+    parser.add_argument("--interval", type=float, default=0.5, help="Intervalo en segundos entre capturas automaticas (0 = manual con tecla 's')")
+    parser.add_argument("--img-size", type=int, default=640, help="Resolucion de guardado")
     return parser.parse_args()
 
 
-def _resolve_model_mapping(model_names: object, preset: str, custom_coco_ids: Optional[List[int]],
-                           schema: dict) -> Tuple[Dict[int, int], Dict[int, str]]:
-    if preset == "person" and not custom_coco_ids:
-        return {0: 0}, {0: "person"}
-    if custom_coco_ids:
-        coco_to_canon = schema["coco_id_to_canonical"]
-        mapping = {cid: coco_to_canon[cid] for cid in custom_coco_ids if cid in coco_to_canon}
-        return mapping, schema["names"]
-    mapping = resolve_source_class_map(model_names, schema, strict=False)
-    return mapping, schema["names"]
+def resolve_target_classes(preset: str, custom_classes):
+    if custom_classes:
+        return {cid: INDOOR_COCO_CLASSES.get(cid, f"class_{cid}") for cid in custom_classes}
+    if preset == "person":
+        return {0: "person"}
+    return dict(INDOOR_COCO_CLASSES)
 
 
-def should_keep_frame(frame, last_saved_frame, min_frame_diff: float) -> bool:
-    """Reject near-duplicate frames when the robot is stationary."""
-    if last_saved_frame is None or min_frame_diff <= 0.0:
-        return True
-    return frame_mean_diff(frame, last_saved_frame) >= min_frame_diff
+def setup_dataset_structure(base_dir: Path, coco_to_name: dict):
+    dirs = [
+        base_dir / "images" / "train",
+        base_dir / "images" / "val",
+        base_dir / "labels" / "train",
+        base_dir / "labels" / "val",
+    ]
+    for d in dirs:
+        d.mkdir(parents=True, exist_ok=True)
 
+    # Dense sequential indices [0..N-1] required by YOLO trainers; names match VisionDetector
+    ordered_coco_ids = sorted(coco_to_name.keys())
+    coco_to_local = {cid: idx for idx, cid in enumerate(ordered_coco_ids)}
+    names_map = {idx: coco_to_name[cid] for idx, cid in enumerate(ordered_coco_ids)}
 
-def save_sample(
-    img_dir: Path,
-    lbl_dir: Path,
-    session_id: str,
-    frame,
-    bboxes: List[Tuple[int, float, float, float, float]],
-    sample_idx: int,
-) -> Tuple[Path, Path]:
-    """Persist one frame and its YOLO label file (empty file for background frames)."""
-    ts_ms = int(time.time() * 1000)
-    stem = f"{session_id}__f{sample_idx:05d}_{ts_ms}"
-    img_path = img_dir / f"{stem}.jpg"
-    lbl_path = lbl_dir / f"{stem}.txt"
-
-    cv2.imwrite(str(img_path), frame)
-    with open(lbl_path, "w", encoding="utf-8") as f:
-        for cls_id, xc, yc, bw, bh in bboxes:
-            f.write(f"{cls_id} {xc:.6f} {yc:.6f} {bw:.6f} {bh:.6f}\n")
-    return img_path, lbl_path
-
-
-def main() -> None:
-    args = parse_args()
-    schema = load_class_schema()
-    session_id = args.session_id or f"session_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-    session_dir = Path(args.output_dir) / session_id
-    ensure_yolo_dirs(session_dir, splits=("train",))
-    train_img_dir = session_dir / "images" / "train"
-    train_lbl_dir = session_dir / "labels" / "train"
-
-    active_names = {0: "person"} if (args.preset == "person" and not args.classes) else schema["names"]
-    write_data_yaml(session_dir, active_names, has_test=False)
-
-    auto_model = None
-    use_open_vocab = False
-    src_to_canon: Dict[int, int] = {}
-    if not args.no_auto_label:
-        print(f"[AUTO-LABEL] Cargando modelo maestro {args.weights}...")
-        auto_model, use_open_vocab = load_teacher_model(
-            args.weights, schema, open_vocab=(args.open_vocab and args.preset != "person")
-        )
-        src_to_canon, active_names = _resolve_model_mapping(
-            auto_model.names, args.preset, args.classes, schema
-        )
-
-    session_meta = {
-        "session_id": session_id,
-        "source_type": "robot",
-        "camera_height_cm": args.camera_height_cm,
-        "tilt_deg": args.tilt_deg,
-        "lighting": args.lighting,
-        "preset": args.preset,
-        "weights": None if args.no_auto_label else args.weights,
-        "created_at": datetime.now().isoformat(timespec="seconds"),
+    data_yaml_content = {
+        'path': '.',
+        'train': 'images/train',
+        'val': 'images/val',
+        'nc': len(ordered_coco_ids),
+        'names': names_map,
     }
-    (session_dir / "session_meta.json").write_text(json.dumps(session_meta, indent=2), encoding="utf-8")
-    (session_dir / "ingest_meta.json").write_text(
-        json.dumps({"source_type": "robot", "session_id": session_id}, indent=2),
-        encoding="utf-8",
-    )
+    yaml_path = base_dir / "data.yaml"
+    with open(yaml_path, 'w') as f:
+        yaml.dump(data_yaml_content, f, default_flow_style=False, sort_keys=False)
+    print(f"[DATASET] Archivo de configuracion creado en: {yaml_path} (clases={len(ordered_coco_ids)})")
+    return dirs, coco_to_local
 
+
+def main():
+    args = parse_args()
+    base_dir = Path(args.output_dir).expanduser().resolve()
+    target_classes = resolve_target_classes(args.preset, args.classes)
+    dirs, coco_to_local = setup_dataset_structure(base_dir, target_classes)
+    train_img_dir, val_img_dir, train_lbl_dir, val_lbl_dir = dirs
+
+    # Inicializar modelo de auto-etiquetado si esta activo
+    auto_model = None
+    if args.auto_label:
+        print(f"[AUTO-LABEL] Cargando pesos preentrenados {args.weights} para auto-etiquetado...")
+        weights = Path(args.weights).expanduser()
+        if not weights.is_absolute():
+            candidate = Path.cwd() / weights
+            weights = candidate if candidate.is_file() else REPO_ROOT / weights
+        if not weights.is_file():
+            raise FileNotFoundError(f"No se encontró el modelo para auto-etiquetar: {weights}")
+        auto_model = YOLO(str(weights))
+
+    # Iniciar captura de video
     source = int(args.source) if args.source.isdigit() else args.source
-    cap = cv2.VideoCapture(source)
+    if isinstance(source, int) and sys.platform == "win32":
+        cap = cv2.VideoCapture(source, cv2.CAP_DSHOW)
+    else:
+        cap = cv2.VideoCapture(source)
     if not cap.isOpened():
         print(f"[ERROR] No se pudo abrir la camara/fuente: {args.source}")
-        print("  Verifica permisos en Linux: sudo chmod 666 /dev/video0 o tu conexion.")
+        print("  Verifica los permisos en Linux: sudo chmod 666 /dev/video0 o tu conexion.")
         return
 
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.img_size)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, int(round(args.img_size * 0.75)))
+    # Ajustes recomendados para camara USB en Linux
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
     cap.set(cv2.CAP_PROP_FPS, 30)
 
-    print("\n" + "=" * 72)
-    print(f" RECOLECTOR POR SESION: {session_id}")
-    print(f"  Destino: {session_dir.resolve()}")
-    print("  - 's': Guardar captura manual (con etiquetas o vacia si --allow-unlabeled)")
-    print("  - 'b': Guardar muestra negativa/fondo explicita (.txt vacio)")
-    print("  - 'a': Activar / Desactivar captura automatica")
-    print("  - 'q' / ESC: Finalizar sesion")
-    print("=" * 72 + "\n")
+    print("\n" + "="*70)
+    print(" INICIALIZANDO RECOLECCION DE DATASET (PERSPECTIVA ROBOT CARRITO)")
+    print("  - Tecla 's': Guardar captura manual actual con su etiqueta.")
+    print("  - Tecla 'a': Activar / Desactivar guardado continuo automatico.")
+    print("  - Tecla 'q' o 'ESC': Finalizar y guardar dataset.")
+    print("="*70 + "\n")
 
     saved_count = 0
-    bg_count = 0
     auto_capture_active = False
     last_capture_time = time.time()
-    last_saved_frame = None
-    auto_empty_counter = 0
+    frame_idx = 0
 
     while True:
         ret, frame = cap.read()
@@ -180,86 +149,92 @@ def main() -> None:
             print("[WARN] Cuadro vacio o fin de la transmision.")
             break
 
+        frame_idx += 1
         h_orig, w_orig = frame.shape[:2]
         display_frame = frame.copy()
-        bboxes: List[Tuple[int, float, float, float, float]] = []
+        bboxes = []
 
-        if auto_model is not None and src_to_canon:
-            predict_kwargs = {"conf": args.conf_thresh, "verbose": False}
-            if not use_open_vocab:
-                predict_kwargs["classes"] = sorted(src_to_canon.keys())
-            results = auto_model(frame, **predict_kwargs)[0]
+        # Deteccion de clases objetivo en COCO
+        if auto_model is not None:
+            results = auto_model(frame, classes=sorted(target_classes.keys()), conf=args.conf_thresh, verbose=False)[0]
             for box in results.boxes:
-                src_id = int(box.cls[0].item())
-                canon_id = src_to_canon.get(src_id)
-                if canon_id is None:
+                coco_id = int(box.cls[0].item())
+                local_id = coco_to_local.get(coco_id)
+                if local_id is None:
                     continue
-                label_name = active_names.get(canon_id, f"cls_{canon_id}")
+                label_name = target_classes.get(coco_id, f"cls_{coco_id}")
+
+                # Coordenadas en pixeles
                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                 conf = float(box.conf[0])
-                xc = ((x1 + x2) * 0.5) / w_orig
-                yc = ((y1 + y2) * 0.5) / h_orig
-                bw = (x2 - x1) / w_orig
-                bh = (y2 - y1) / h_orig
-                bboxes.append((canon_id, xc, yc, bw, bh))
+
+                # Formato YOLO normalizado: [class_id, x_center, y_center, width, height]
+                xc = ((x1 + x2) / 2.0) / w_orig
+                yc = ((y1 + y2) / 2.0) / h_orig
+                w_norm = (x2 - x1) / w_orig
+                h_norm = (y2 - y1) / h_orig
+                bboxes.append((local_id, xc, yc, w_norm, h_norm))
+
+                # Dibujar en pantalla de visualizacion
                 cv2.rectangle(display_frame, (int(x1), int(y1)), (int(x2), int(y2)), (0, 255, 0), 2)
-                cv2.putText(display_frame, f"{label_name}: {conf:.2f}", (int(x1), max(14, int(y1) - 8)),
+                cv2.putText(display_frame, f"{label_name}: {conf:.2f}", (int(x1), int(y1) - 10),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
 
-        save_mode: Optional[str] = None
-        now = time.time()
-        if auto_capture_active and (now - last_capture_time >= args.interval):
-            if bboxes or args.allow_unlabeled or args.no_auto_label:
-                save_mode = "auto"
-                last_capture_time = now
-            else:
-                auto_empty_counter += 1
-                if args.save_empty_every > 0 and (auto_empty_counter % args.save_empty_every) == 0:
-                    save_mode = "background"
-                    last_capture_time = now
+        # Logica de guardado automatico / manual
+        save_current = False
+        current_time = time.time()
 
-        status_text = f"Sesion: {session_id} | Capturas: {saved_count} (Fondo: {bg_count}) | Auto: {'ON' if auto_capture_active else 'OFF'}"
-        cv2.putText(display_frame, status_text, (16, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
-        cv2.putText(display_frame, "s: Guardar | b: Fondo | a: Auto | q: Salir", (16, 54),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.48, (210, 210, 210), 1)
+        if auto_capture_active and (current_time - last_capture_time >= args.interval):
+            if len(bboxes) > 0:  # Guardar solo si hay persona detectada
+                save_current = True
+                last_capture_time = current_time
+
+        # Dibujar informacion de estado
+        status_text = f"Capturas: {saved_count} | Auto: {'ON' if auto_capture_active else 'OFF'}"
+        cv2.putText(display_frame, status_text, (20, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
+        cv2.putText(display_frame, "s: Guardar | a: Toggle Auto | q: Salir", (20, 60),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (200, 200, 200), 1)
 
         cv2.imshow("Dataset Collector - Robot Carrito", display_frame)
         key = cv2.waitKey(1) & 0xFF
 
-        if key == ord("s"):
-            save_mode = "manual"
-        elif key == ord("b"):
-            save_mode = "background"
-        elif key == ord("a"):
+        if key == ord('s'):
+            save_current = True
+        elif key == ord('a'):
             auto_capture_active = not auto_capture_active
             print(f"[MODO] Captura automatica: {'ACTIVADA' if auto_capture_active else 'DESACTIVADA'}")
-        elif key == ord("q") or key == 27:
+        elif key == ord('q') or key == 27:
             break
 
-        if save_mode is not None:
-            if save_mode == "auto" and not should_keep_frame(frame, last_saved_frame, args.min_frame_diff):
-                continue
-            boxes_to_write = [] if save_mode == "background" else bboxes
-            if not boxes_to_write and save_mode == "manual" and not (args.allow_unlabeled or args.no_auto_label):
-                print("[SKIP] Sin detecciones (usa 'b' para fondo o --allow-unlabeled para objetos como shoe).")
-                continue
-            img_path, _ = save_sample(
-                train_img_dir, train_lbl_dir, session_id, frame, boxes_to_write, saved_count + 1
-            )
-            last_saved_frame = frame.copy()
+        if save_current and len(bboxes) > 0:
+            is_val = (saved_count % int(1.0 / args.val_split)) == 0 if args.val_split > 0 else False
+            target_img_dir = val_img_dir if is_val else train_img_dir
+            target_lbl_dir = val_lbl_dir if is_val else train_lbl_dir
+
+            timestamp_str = f"robot_cam_{int(time.time()*1000)}"
+            img_filename = f"{timestamp_str}.jpg"
+            lbl_filename = f"{timestamp_str}.txt"
+
+            # Guardar imagen
+            cv2.imwrite(str(target_img_dir / img_filename), frame)
+
+            # Guardar anotacion formato YOLO
+            with open(target_lbl_dir / lbl_filename, 'w') as f:
+                for cls_id, xc, yc, bw, bh in bboxes:
+                    f.write(f"{cls_id} {xc:.6f} {yc:.6f} {bw:.6f} {bh:.6f}\n")
+
             saved_count += 1
-            if not boxes_to_write:
-                bg_count += 1
-            print(f"[{save_mode.upper()}] #{saved_count}: {img_path.name} ({len(boxes_to_write)} cajas)")
+            split_tag = "VAL" if is_val else "TRAIN"
+            print(f"[{split_tag}] Guardada muestra #{saved_count}: {img_filename} ({len(bboxes)} personas)")
 
     cap.release()
     cv2.destroyAllWindows()
-    print("\n" + "=" * 72)
-    print(f"[COMPLETADO] Sesion '{session_id}' guardada: {saved_count} muestras ({bg_count} de fondo).")
-    print(f"  Siguiente paso (auditar y combinar con datasets publicos):")
-    print(f"    python3 software/ai_training/training/dataset_manager.py audit --data-dir {session_dir}")
-    print("=" * 72 + "\n")
-
+    print("\n" + "="*70)
+    print(f"[COMPLETADO] Recoleccion finalizada con exito.")
+    print(f"  Total muestras capturadas: {saved_count}")
+    print(f"  Ruta del dataset: {base_dir.resolve()}")
+    print(f"  Archivo de entrenamiento: {base_dir / 'data.yaml'}")
+    print("="*70 + "\n")
 
 if __name__ == "__main__":
     main()

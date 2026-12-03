@@ -39,3 +39,7 @@ local_config.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Artefactos locales de trabajo (descargas COCO, grids, pruebas)
+work/
+

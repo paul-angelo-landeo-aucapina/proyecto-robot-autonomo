@@ -1,4 +1,7 @@
 # Guía Maestra de Entrenamiento e Integración de YOLO y Cámara en Linux
+
+> **Documento histórico (seguimiento de personas).** La guía vigente para el detector de zapatos + ToF es [`../docs/GUIA_ENTRENAMIENTO_YOLO.md`](../docs/GUIA_ENTRENAMIENTO_YOLO.md). Este texto se conserva como referencia del pipeline de personas; sus rutas y métricas no aplican al modelo actual de zapatos.
+
 **Proyecto:** Robot Móvil Autónomo Diferencial con Detección y Seguimiento de Personas  
 **Fecha de Entrega:** Martes 17 de Noviembre  
 **Rol:** Entrenador Técnico y Líder de Ingeniería en Robótica  

@@ -35,3 +35,19 @@ El proyecto consiste en el diseño, desarrollo e integración de una plataforma 
 - **ESP32-S3-DevKitC-1:** Aporta dos controladores I2C por hardware (`I2C0` para sensores de control a 50 Hz e `I2C1` aislado para las dos OLED), periférico I2S nativo para el `INMP441`, PWM LEDC a $20\text{ kHz}$ sin zumbido audible e instrucciones vectoriales preparadas para futuras tareas de voz/TinyML.
 - **PCB Portadora Modular AJV (`9 × 15 cm`):** Elimina cableados sueltos propensos a falsos contactos, integra masa en estrella (`B.Cu`), keepout de antena RF de $15\text{ mm}$, desacoplo capacitivo ($470\text{ }\mu\text{F}$ + $100\text{ nF}$), fusible de $2\text{ A}$ y divisor `VBAT` para monitoreo en OLED.
 - **Chasis MDF `14.9 × 10 / 15 cm`:** Con cabeza trasera en T de $15\text{ cm}$ que protege las ruedas y cintura frontal de $10\text{ cm}$ dentro de la cual calza exactamente la PCB AJV de $9\text{ cm}$ de ancho sobre separadores M3 de $28\text{ mm}$.
+
+---
+
+## 3. Actualización de percepción (2 dic 2026)
+
+Se incorporó documentación y código para el entrenamiento YOLO de zapatos y la calibración de obstáculos con ToF:
+
+- [`software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](../software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md): comandos, dataset, métricas, sesgos, calibración ToF y contrato de integración.
+- [`software/ai_training/docs/REPORTE_ENTRENAMIENTO_2026-12-02.md`](../software/ai_training/docs/REPORTE_ENTRENAMIENTO_2026-12-02.md): reporte de la corrida ejecutada.
+- [`software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md`](../software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md): captura, anotación y reentrenamiento con la cámara real.
+- [`dataset_shoes/README.md`](../dataset_shoes/README.md): procedencia y regeneración del dataset (incluye `FOTOS/`).
+- [`FOTOS/README.md`](../FOTOS/README.md): estado del material crudo y qué archivos están integrados.
+- [`software/ai_training/tof/README.md`](../software/ai_training/tof/README.md): calibración ToF real/sintética, contrato de datos y seguridad.
+- [`software/ai_training/training/robot_camera_tof_demo.py`](../software/ai_training/training/robot_camera_tof_demo.py): demo cámara + zapatos + sillas + ToF; no actúa motores.
+
+> El mAP del detector se mide en Fashionpedia, no en la cámara del robot. El ToF está calibrado con datos sintéticos. La demo espera 3 zonas ToF y el firmware actual expone 2; la integración física no es plug-and-play.

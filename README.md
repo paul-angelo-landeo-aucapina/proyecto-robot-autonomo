@@ -155,7 +155,9 @@ proyecto-robot-autonomo/
 │   │   ├── platformio.ini (env:esp32-s3-devkitc-1)
 │   │   ├── include/ (robot_config.h, tb6612_driver.h, sensor_manager.h, display_manager.h, audio_manager.h, navigation_controller.h)
 │   │   └── src/ (main.cpp, tb6612_driver.cpp, sensor_manager.cpp, display_manager.cpp, audio_manager.cpp, navigation_controller.cpp)
-│   └── ai_training/ (worlds/, models/robot_diferencial.urdf.xacro, launch/, training/, tools/, policies/, docs/)
+│   └── ai_training/ (worlds/, models/robot_diferencial.urdf.xacro, launch/, training/, tof/, tools/, policies/, docs/)
+├── dataset_shoes/ (dataset YOLO de zapatos: images/, labels/, data.yaml, README.md)
+├── FOTOS/ (material crudo: zapatos, sillas, mochilas, manos; ver README.md)
 └── app/README.md
 ```
 
@@ -183,3 +185,52 @@ pio device monitor -b 115200
 ```
 
 Comandos seriales a `115200 baudios`: `s` (iniciar navegación), `x` (frenar), `c` (recalibrar giróscopo), `r` (reiniciar rumbo a $0^\circ$), `h` (ayuda).
+
+---
+
+## 7. Detección de zapatos y obstáculos (YOLO + ToF) - 2 dic 2026
+
+Se añadió y ejecutó un pipeline completo de visión y calibración para el robot:
+
+- **Cámara + YOLO:** `dataset_shoes/` (578 imágenes: 560 Fashionpedia + 18 derivadas de `FOTOS/`; 494 train / 84 val; 796 / 144 cajas) y `software/ai_training/training/train_indoor_yolo.py`. Modelo base: `software/ai_training/models/robot_shoes_best.pt` (mAP50 0.805 en validación Fashionpedia); NCNN para Raspberry Pi: `software/ai_training/models/robot_shoes_ncnn_model/`.
+- **Fotos del usuario:** `FOTOS/` tiene 47 archivos y fue reorganizada; solo 10 están en `dataset_shoes` (5 zapatos + 5 sillas como negativos). El dataset conserva 18 archivos de la integración original (9 zapatos + 9 negativos). La validación COCO de sillas es un smoke test, no un benchmark.
+- **Dataset multiclase:** `dataset_robot/` (person, shoe, backpack, chair) tiene 1091 train / 309 val; el entrenamiento `robot_vision` está en curso y sus métricas aún no están validadas. Flujo de captura real en [`GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md`](software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md).
+- **ToF:** `software/ai_training/tof/tof_calibration.py` calibra umbrales `caution_cm`/`critical_cm` y filtro temporal a partir de muestras etiquetadas; `tof_model.json` es el modelo activo, **calibrado con datos sintéticos**. Falta recalibrar con los VL53L0X reales.
+- **Demo integrada:** `software/ai_training/training/robot_camera_tof_demo.py` fusiona zapatos, sillas (opcional con `--chairs`) y ToF, y muestra acciones seguras. **No envía comandos a los motores.**
+- **Documentación:** [`software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md`](software/ai_training/docs/GUIA_ENTRENAMIENTO_YOLO.md), [`REPORTE_ENTRENAMIENTO_2026-12-02.md`](software/ai_training/docs/REPORTE_ENTRENAMIENTO_2026-12-02.md) y [`FOTOS/README.md`](FOTOS/README.md).
+
+Comando rápido con la cámara de la laptop:
+
+```powershell
+.\.venv\Scripts\python.exe software\ai_training\training\robot_camera_tof_demo.py --model software\ai_training\models\robot_shoes_best.pt --source 0 --chairs
+```
+
+> **Limitaciones:** el modelo actual es un bootstrap con fotos de moda y aula; antes de competir hay que capturar imágenes reales a la altura del robot y recalibrar el ToF con obstáculos reales. El firmware expone 2 sensores ToF (frontal/trasero o 2 frontales), mientras la demo espera 3 zonas (`izquierda`, `centro`, `derecha`): la integración física requiere un adaptador o un contrato único de sensores.
+
+---
+
+## 8. Dataset multiclase y entrenamiento con tu cámara
+
+Se añadió un pipeline limpio de **4 clases** (`person`, `shoe`, `backpack`, `chair`) en `dataset_robot/`:
+
+- **Origen:** Fashionpedia (zapatos) + COCO 2017 (personas/mochilas/sillas) + `FOTOS/` del usuario.
+- **Balance:** 1091 train / 309 val; se aplica `--cls-pw 0.5` para compensar el desbalance.
+- **Calidad:** se rechazaron las etiquetas automáticas de `dataset_indoor` porque ponían zapatos/manos/piernas como `person`; se filtraron cajas COCO muy ocluidas.
+- **Cámara real:** captura, anotación e importación con `capture_camera_frames.py`, `annotate_camera_frames.py` e `import_camera_frames.py`.
+- **Evaluación:** `evaluate_robot_model.py` reporta métricas por clase y matriz de confusión.
+
+Guía paso a paso: [`software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md`](software/ai_training/docs/GUIA_ENTRENAMIENTO_CAMARA_PROPIA.md).
+
+```powershell
+# Capturar con la cámara real
+.\.venv\Scripts\python.exe software\ai_training\training\capture_camera_frames.py --camera 0
+
+# Anotar
+.\.venv\Scripts\python.exe software\ai_training\training\annotate_camera_frames.py --source work\camera_capture\sesion1
+
+# Importar y reentrenar (misma receta que la corrida robot_vision en curso)
+.\.venv\Scripts\python.exe software\ai_training\training\import_camera_frames.py --source work\camera_capture\sesion1
+.\.venv\Scripts\python.exe software\ai_training\training\train_indoor_yolo.py --data dataset_robot\data.yaml --model yolo11n.pt --epochs 20 --imgsz 512 --batch 16 --device cpu --workers 0 --patience 8 --lr0 0.001 --freeze 0 --cls-pw 0.5 --cache ram --name robot_vision
+```
+
+> Ningún dataset garantiza ausencia total de sesgos. La validación debe hacerse por clase y, preferiblemente, con fotos nuevas tomadas por la cámara del robot, no con imágenes usadas en entrenamiento.

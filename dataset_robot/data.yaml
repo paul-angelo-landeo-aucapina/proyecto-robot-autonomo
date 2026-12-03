@@ -1,0 +1,10 @@
+# Robot vision: personas, zapatos, mochilas y sillas
+path: .
+train: images/train
+val: images/val
+nc: 4
+names:
+  0: person
+  1: shoe
+  2: backpack
+  3: chair
