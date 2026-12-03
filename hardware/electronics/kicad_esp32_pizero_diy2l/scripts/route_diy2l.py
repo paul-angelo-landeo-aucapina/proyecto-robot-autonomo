@@ -634,7 +634,7 @@ def emit(items, zone=True):
         for ly, nm in (('B.Cu', 'DGND_B'), ('F.Cu', 'DGND_F')):
             out.append(sexp.dumps([Sym('zone'), [Sym('net'), '/DGND'], [Sym('layer'), ly], [Sym('uuid'), uid()], [Sym('name'), nm],
                                [Sym('hatch'), Sym('edge'), 0.5], [Sym('priority'), 0],
-                               ([Sym('connect_pads'), Sym('no'), [Sym('clearance'), 0.6]] if ly == 'F.Cu' else [Sym('connect_pads'), [Sym('clearance'), 0.6]]), [Sym('min_thickness'), 0.25],
+                               ([Sym('connect_pads'), Sym('no'), [Sym('clearance'), 0.6]] if ly == 'F.Cu' else [Sym('connect_pads'), [Sym('clearance'), 0.6]]), [Sym('min_thickness'), 0.5],
                                [Sym('filled_areas_thickness'), Sym('no')],
                                [Sym('fill'), Sym('yes'), [Sym('thermal_gap'), 0.6], [Sym('thermal_bridge_width'), 0.55], [Sym('island_removal_mode'), 0]],
                                [Sym('polygon'), pts]]))

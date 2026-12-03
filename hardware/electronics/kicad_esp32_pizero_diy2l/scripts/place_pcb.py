@@ -93,6 +93,15 @@ MODS = {'U1', 'U2', 'U3', 'U4', 'U6', 'J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J9', 
 PRESET = {'R9': (37.0, 46.4, 0), 'R8': (37.0, 53.4, 0)}
 
 
+# optional experiment overrides: PLACE_JSON='{"FIXED":{"U4":[14.5,77.6,180]},"PARTNERS":{"R5":["F1"]},"ORDER":[...],"PRESET":{...}}'
+if os.environ.get('PLACE_JSON'):
+    _o = json.loads(os.environ['PLACE_JSON'])
+    for _k, _v in _o.get('FIXED', {}).items(): FIXED[_k] = tuple(_v)
+    for _k, _v in _o.get('PRESET', {}).items(): PRESET[_k] = tuple(_v)
+    for _k, _v in _o.get('PARTNERS', {}).items(): PARTNERS[_k] = _v
+    if 'ORDER' in _o: ORDER[:] = _o['ORDER']
+
+
 def keepout_rects():
     """antenna (U1 rot270 at 18.5,37): world-local rectangles + corner hole circles"""
     cx, cy = FIXED['U1'][0], FIXED['U1'][1]
