@@ -61,7 +61,8 @@ El proyecto integra diseño mecánico paramétrico en MDF e impresión 3D, dise�
 | **Chasis MDF + Rodadura** | MDF `14.9 × 10/15 × 0.3 cm` + 2 ruedas $\varnothing 66\text{ mm}$ + caster | Plataforma base con cabeza trasera en T y proa frontal | 1 |
 | **Motores TT 1:48** | Reductora spur 1:48, 6.0 V, 0.12 N·m | Actuación motriz de tracción trasera-media | 2 |
 | **Pack `2S 18650` + Buck 5 V** | 2x Li-Ion 3.7 V (`7.4 V`, `2200 mAh`) + `MP1584EN` | Alimentación primaria regulada a 5.0 V y riel `VM` | 1 |
-| **Protección y Pasivos** | Fusible 2 A, switch ON/OFF, $470\text{ }\mu\text{F}$, $22\text{ }\mu\text{F}$, $100\text{ nF}$, `4.7k`/`100k`/`47k` | Protección sobrecorriente, filtrado y divisor `VBAT` | — |
+| **Fusible `F1` (`AJV-PiZero` / DIY 2L)** | Fusible de vidrio `5 × 20 mm`, `2.5 A`, acción rápida (`F`), `250 V` (**Littelfuse `021702.5MXP`**, serie `217`; no `02172.50MXP`) + clips PCB `5 × 20 mm` | Protección entre `VBAT_SW` (interruptor) y `VM` (motores/buck) para pack `2S 18650` (`7.4 V` nom., `8.4 V` máx.). Footprint `AJV_Fuse_5x20mm_P17_78`: pads `2.8 mm`, taladro `1.2–1.3 mm`, paso `17.78 mm` (confirmar paso en los clips antes de taladrar; hojas consultadas: `250 V AC`, `35 A` poder de corte, sin dato DC explícito, `8.4 V` muy por debajo) | 1 |
+| **Protección y Pasivos** | Fusible 2 A (`AJV v2.0`), switch ON/OFF, $470\text{ }\mu\text{F}$, $22\text{ }\mu\text{F}$, $100\text{ nF}$, `4.7k`/`100k`/`47k` | Protección sobrecorriente, filtrado y divisor `VBAT` | — |
 
 ### B. Topología Eléctrica (Star Ground en `B.Cu`)
 
@@ -116,6 +117,7 @@ graph TD
   - **Variante A (`AJV v2.0` — `ESP32-S3-DevKitC-1` + Dual OLED):** [`hardware/electronics/kicad/`](hardware/electronics/kicad/) (`ajv_robot_2wd.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `ajv_robot_2wd.step`, `ajv_robot_2wd_bom.csv` y `gerbers/`).
   - **Variante B (`AJV-PiZero v3.1` — `DOIT ESP32 DevKit v1 30P` + `Raspberry Pi Zero 2 W` + Cámara CSI-2 Fija + ToF Frontal/Trasero + `1x OLED SSD1306` + `INMP441`):** [`hardware/electronics/kicad_esp32_pizero/`](hardware/electronics/kicad_esp32_pizero/) (`ajv_esp32_pizero.kicad_pro`, `.kicad_sch`, `.kicad_pcb`, `ajv_esp32_pizero.step`, `ajv_esp32_pizero_bom.csv` y `gerbers/`).
   - **Versión Baquelita Simple Cara en KiCad 10 (`AJV-PiZero v3.1`):** Proyecto nativo [`hardware/electronics/kicad_esp32_pizero_baquelita/`](hardware/electronics/kicad_esp32_pizero_baquelita/) (grilla `2.54 mm`, `0` errores ERC/DRC, estrella formal `NT1`/`NT2` `PGND`/`SW_GND`/`DGND`, `1N5822` + `470 µF`, PDF espejado `B.Cu` `1:1`, STEP, Gerbers y BOM de `43` ítems THT), guía [`GUIA_PLACA_PERFORADA_PIZERO.md`](hardware/electronics/GUIA_PLACA_PERFORADA_PIZERO.md) y diagramas de apoyo en [`hardware/electronics/perfboard_pizero/`](hardware/electronics/perfboard_pizero/).
+  - **Versión DIY 2 Capas para Planchado y Ácido Férrico (`AJV-PiZero v3.2`):** Proyecto compacto [`hardware/electronics/kicad_esp32_pizero_diy2l/`](hardware/electronics/kicad_esp32_pizero_diy2l/) (`75.0 × 140.0 mm`, `0` errores ERC/DRC/paridad, pistas `0.8/1.2/1.5 mm`, `98` vías de alambre soldado `Ø 2.20 mm` fuera de plásticos, zócalos hembra + borneras `KF301`, fusible **`F1` `Littelfuse 021702.5MXP`** y carpeta `fab/` lista para planchado).
 - **Modelos Mecánicos CAD:** [`hardware/mechanics/CADs/`](hardware/mechanics/CADs/):
 
 | Componente Mecánico | FreeCAD (`.FCStd`) | STEP (`.step`) | OpenSCAD (`.scad`) | Malla STL / Corte 2D | Descripción |
