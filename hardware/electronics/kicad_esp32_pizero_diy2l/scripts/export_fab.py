@@ -33,8 +33,8 @@ def gr_text(txt, p, layer='F.SilkS', size=1.0):
             f'(effects (font (size {size} {size}) (thickness 0.15)) (justify left)))')
 
 
-def gr_circle(c, r, layer='Dwgs.User', w=0.15):
-    return f'(gr_circle (center {c[0]:.4f} {c[1]:.4f}) (end {c[0] + r:.4f} {c[1]:.4f}) (stroke (width {w}) (type solid)) (fill no) (layer "{layer}") (uuid "{u()}"))'
+def gr_circle(c, r, layer='Dwgs.User', w=0.15, fill='no'):
+    return f'(gr_circle (center {c[0]:.4f} {c[1]:.4f}) (end {c[0] + r:.4f} {c[1]:.4f}) (stroke (width {w}) (type solid)) (fill {fill}) (layer "{layer}") (uuid "{u()}"))'
 
 
 def with_extras(extra, dest, edge_only=False):
@@ -53,10 +53,12 @@ def with_extras(extra, dest, edge_only=False):
 
 
 def crosshairs(b):
-    x0, x1, y0, y1 = b.bbox
+    """Registration crosses and 1.0 mm pilot dots at the four internal M3 centres."""
     out = []
-    for cx, cy in ((x0 - 3.0, y0 - 3.0), (x1 + 3.0, y0 - 3.0), (x0 - 3.0, y1 + 3.0), (x1 + 3.0, y1 + 3.0)):
+    for ref in ('H1', 'H2', 'H3', 'H4'):
+        cx, cy = b.fps[ref]['x'], b.fps[ref]['y']
         out.append(gr_line((cx - 2, cy), (cx + 2, cy))); out.append(gr_line((cx, cy - 2), (cx, cy + 2)))
+        out.append(gr_circle((cx, cy), 0.5, w=0.001, fill='yes'))
     return out
 
 
