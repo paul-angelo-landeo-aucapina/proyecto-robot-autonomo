@@ -1,5 +1,23 @@
 #include "display_manager.h"
 
+#if defined(TARGET_ESP32_DOIT_PIZERO)
+
+DisplayManager::DisplayManager() {}
+
+bool DisplayManager::begin(TwoWire&) {
+    return false;
+}
+
+void DisplayManager::update(
+    NavState,
+    const SensorReadings&,
+    const AudioStatus&,
+    float,
+    bool
+) {}
+
+#else
+
 DisplayManager::DisplayManager()
     : _wire1(1),
       _oled1(SCREEN_WIDTH, SCREEN_HEIGHT, &_wire1, -1),
@@ -184,3 +202,5 @@ void DisplayManager::renderUnifiedSingleScreen(
     _oled1.printf("MIC:%3u%% %s", audio.levelPercent, audio.soundDetected ? "[PEAK]" : "");
     _oled1.display();
 }
+
+#endif

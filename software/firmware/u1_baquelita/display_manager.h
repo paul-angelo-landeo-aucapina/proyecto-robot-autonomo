@@ -2,12 +2,15 @@
 
 #include <Arduino.h>
 #include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include "robot_config.h"
 #include "sensor_manager.h"
 #include "audio_manager.h"
 #include "navigation_controller.h"
+
+#if !defined(TARGET_ESP32_DOIT_PIZERO)
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#endif
 
 /**
  * @class DisplayManager
@@ -33,6 +36,7 @@ public:
     );
 
 private:
+#if !defined(TARGET_ESP32_DOIT_PIZERO)
     TwoWire _wire1;
     Adafruit_SSD1306 _oled1;
     Adafruit_SSD1306 _oled2;
@@ -51,4 +55,5 @@ private:
         float panAngleDeg,
         bool piLinkActive
     );
+#endif
 };

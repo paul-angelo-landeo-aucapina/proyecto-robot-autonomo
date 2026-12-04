@@ -1,53 +1,63 @@
-# Robot Firmware (Dual-MCU Architecture)
+# Firmware del Robot (Carga desde Arduino IDE)
 
-The robot splits responsibilities across two microcontrollers connected through the 4-wire `J_BUS` UART bridge on `hardware/electronics/kicad_esp32_pizero_baquelita/`:
+El sistema corre **dos firmwares distintos** comunicados mediante los 4 cables Dupont de `J_BUS` (`UART` a `115200 baud`):
 
-| Target | MCU / Location | PlatformIO Env | Arduino Sketch / Entry | Role |
-|---|---|---|---|---|
-| **`U1`** | **DOIT ESP32 DevKit v1** (soldered on baquelita PCB) | `esp32doit-devkit-v1` | `src/` + `include/` (`-DTARGET_ESP32_DOIT_PIZERO=1`) | `50 Hz` motor PWM (`TB6612FNG`), `I2C0` sensors (`MPU6050` + Front/Rear `VL53L0X`), `VBAT` ADC, local collision fail-safe, `UART2` bridge (`RX2=16`, `TX2=17`). |
-| **`U_S3`** | **ESP32-S3-DevKitC-1** (off-board on `J_BUS` Dupont wires) | `esp32-s3-tinyml-node` | `src_s3/main_s3.cpp` & `../ai_training/tinyml_esp32s3/esp32s3_runtime/tinyml_route_node.ino` | Wi-Fi SoftAP phone route server (`AJV_ROBOT_TINYML`), `20 Hz` INT8 TinyML obstacle inference (`tof_tinyml_inference.h`), `UART1` bridge (`TX1=17`, `RX1=18`). |
+| Placa | Sketch para Arduino IDE | Rol |
+|---|---|---|
+| **`U1`** (`DOIT ESP32 DevKit v1`, soldado en baquelita) | [`u1_baquelita/u1_baquelita.ino`](u1_baquelita/u1_baquelita.ino) | Control en tiempo real (`50 Hz`) de `TB6612FNG`, `MPU6050`, `2x VL53L0X`, batería `GPIO34` y frenado local de seguridad. |
+| **`U_S3`** (`ESP32-S3-DevKitC-1`, fuera de placa vía `J_BUS`) | [`u_s3_tinyml/u_s3_tinyml.ino`](u_s3_tinyml/u_s3_tinyml.ino) | Red Wi-Fi SoftAP (`AJV_ROBOT_TINYML`) para recibir rutas desde el teléfono e inferencia TinyML INT8 (`20 Hz`) sobre lecturas ToF. |
 
-## Hardware Bridge (`J_BUS` <-> `ESP32-S3-DevKitC-1`)
+---
 
-| `J_BUS` Pin | Signal | `U1` (DOIT ESP32) | `U_S3` (ESP32-S3-DevKitC-1) |
+## 1. Requisitos previos en Arduino IDE (una sola vez)
+
+1. **Soporte ESP32:** en `Archivo -> Preferencias` (URLs adicionales de tarjetas), agregar:
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+   Luego ir al **Gestor de Tarjetas** (`Herramientas -> Placa -> Gestor de tarjetas`) e instalar **`esp32` by Espressif Systems**.
+2. **Librería para `U1`:** en el **Gestor de Bibliotecas** (`Herramientas -> Administrar Bibliotecas`), buscar **`Adafruit_VL53L0X`** e instalarla (aceptar instalar sus dependencias como `Adafruit BusIO` si Arduino IDE lo pide).
+   - No necesitás instalar librerías de pantalla OLED para la baquelita.
+   - Para el **ESP32-S3 (`U_S3`)** no hace falta ninguna librería externa (`WiFi` y `WebServer` ya vienen con el paquete `esp32`).
+
+---
+
+## 2. Paso a paso para subir el firmware en Arduino IDE
+
+> [!IMPORTANT]
+> **Seguridad eléctrica antes de conectar USB:**
+> - Poné el interruptor de batería **`SW1` en OFF** en la baquelita.
+> - Para flashear el **ESP32-S3 (`U_S3`)**, **desconectá al menos el cable `+5V` de `J_BUS` Pin 2** (o desconectá los 4 cables de `J_BUS`) para que el USB de la PC no alimente hacia atrás el riel `VIN` de la placa base.
+
+### A. Subir firmware a `U1` (DOIT ESP32 DevKit v1)
+
+1. En Arduino IDE: `Archivo -> Abrir...` y seleccioná `software/firmware/u1_baquelita/u1_baquelita.ino`.
+2. En `Herramientas -> Placa` elegí **`DOIT ESP32 DEVKIT V1`** (no hace falta configurar pines ni flags manuales; el sketch detecta esta placa automáticamente).
+3. En `Herramientas -> Puerto` elegí el puerto serie donde apareció el ESP32 (`COMx` en Windows o `/dev/ttyUSB0` en Linux).
+4. Hacé clic en **Subir** (`Ctrl+U`). Si queda esperando en `Connecting...`, mantené presionado el botón **`BOOT`** del ESP32 hasta que empiece a escribir.
+
+### B. Subir firmware a `U_S3` (ESP32-S3-DevKitC-1)
+
+1. Con el `+5V` de `J_BUS` desconectado, conectá el cable USB al ESP32-S3 (preferentemente al puerto etiquetado **`USB`**; si usás el puerto **`UART`**, fijate en el paso 3).
+2. En Arduino IDE: `Archivo -> Abrir...` y seleccioná `software/firmware/u_s3_tinyml/u_s3_tinyml.ino`.
+3. Configurá en `Herramientas`:
+   - **Placa:** **`ESP32S3 Dev Module`**
+   - **USB CDC On Boot:** **`Enabled`** si conectaste al puerto **`USB`** (o `Disabled` si conectaste al puerto **`UART`**)
+   - **Upload Speed:** `921600` (o `460800` si tu cable USB es largo)
+4. En `Herramientas -> Puerto` elegí el puerto del ESP32-S3 (`COMx` o `/dev/ttyACM0` / `/dev/ttyUSB0`).
+5. Hacé clic en **Subir** (`Ctrl+U`).
+
+---
+
+## 3. Puente `J_BUS` y Uso desde el Teléfono
+
+Reconectá los 4 cables entre `J_BUS` (baquelita) y `U_S3` antes de encender `SW1`:
+
+| `J_BUS` | Señal | `U1` (DOIT ESP32) | `U_S3` (ESP32-S3-DevKitC-1) |
 |---|---|---|---|
-| `Pin 2` | `+5V` | Board `VIN` rail | Pin `21` (`5V`) |
-| `Pin 6` | `DGND` | Common `GND` | Pin `22` (`GND`) |
-| `Pin 8` | `U_S3 -> U1` | `GPIO16` (`RX2` via `R8 330R`) | Pin `10` (`GPIO17`, `UART1_TX`) |
-| `Pin 10` | `U1 -> U_S3` | `GPIO17` (`TX2` via `R9 330R`) | Pin `11` (`GPIO18`, `UART1_RX`) |
+| `Pin 2` | `+5V` | Riel `VIN` | Pin `21` (`5V`) |
+| `Pin 6` | `DGND` | `GND` común | Pin `22` (`GND`) |
+| `Pin 8` | `U_S3 -> U1` | `GPIO16` (`RX2` vía `R8 330R`) | Pin `10` (`GPIO17`) |
+| `Pin 10` | `U1 -> U_S3` | `GPIO17` (`TX2` vía `R9 330R`) | Pin `11` (`GPIO18`) |
 
-On `U1`, `ENABLE_DISPLAY`, `ENABLE_MIC_AUDIO`, and `ENABLE_SERVO_PAN` are `false` because those peripherals were removed on the physical baquelita board.
-
-## Unified UART Protocol (`115200 baud`)
-
-- **`U1 -> U_S3` (`20 Hz`, every `50 ms`):**
-  - `TEL:<front_mm>,<rear_mm>,<hdg_deg>,<vbat_v>,<u1_state>\n`
-- **`U_S3 -> U1`:**
-  - `CMD:RESET_HDG\n`, `CMD:START\n`, `CMD:STOP\n`, `CMD:ESTOP\n`
-  - `$TINYML,<lin_pwm>,<steer_pwm>,<act>\n` (actions: `0=FOLLOW_ROUTE`, `1=CAUTION_SLOW`, `2=AVOID_TURN`, `3=EMERGENCY_STOP`)
-  - Local `U1` hardware safety thresholds (`front < 180 mm` critical `< 80 mm`, `rear < 90 mm`, `PI_WATCHDOG_MS = 800 ms`) always override high-level velocity commands.
-
-## Phone Route Interface (`U_S3`)
-
-1. Connect phone to Wi-Fi SoftAP **`AJV_ROBOT_TINYML`** (password: `ajv12345`).
-2. Open `http://192.168.4.1/` in the browser, or call HTTP endpoints:
-   - `POST /route?waypoints=0:3000:0.65;90:2500:0.60` (or `heading_deg`, `duration_ms`, `speed`)
-   - `POST /stop`
-   - `GET /status`
-
-## Build Commands
-
-Using PlatformIO:
-
-```bash
-cd software/firmware
-pio run -e esp32doit-devkit-v1
-pio run -e esp32-s3-tinyml-node
-```
-
-Using `arduino-cli` (`esp32:esp32` core):
-
-```bash
-# U_S3 sketch folder must match tinyml_route_node.ino when built standalone, or build from esp32s3_runtime via staging/symlink
-# U1 is built with -DTARGET_ESP32_DOIT_PIZERO=1 against esp32:esp32:esp32doit-devkit-v1
-```
+1. Encendé `SW1`.
+2. Conectá el teléfono al Wi-Fi **`AJV_ROBOT_TINYML`** (contraseña: `ajv12345`).
+3. Abrí el navegador en **`http://192.168.4.1/`** para enviar waypoints (`rumbo:duracion_ms:velocidad`), monitorear ToF/batería en tiempo real o frenar de emergencia.

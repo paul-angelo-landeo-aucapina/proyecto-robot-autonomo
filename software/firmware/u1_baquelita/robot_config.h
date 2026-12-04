@@ -2,6 +2,11 @@
 
 #include <Arduino.h>
 
+// Auto-select Baquelita U1 target when building for classic ESP32 (Arduino IDE: DOIT ESP32 DEVKIT V1)
+#if !defined(TARGET_ESP32_DOIT_PIZERO) && defined(ESP32) && !defined(CONFIG_IDF_TARGET_ESP32S3)
+#define TARGET_ESP32_DOIT_PIZERO 1
+#endif
+
 /**
  * @file robot_config.h
  * @brief Canonical pinout, kinematics, and thresholds for the 2WD MDF Robot (14.9 x 10/15 cm):

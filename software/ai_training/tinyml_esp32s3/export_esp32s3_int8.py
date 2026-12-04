@@ -546,7 +546,7 @@ void loop() {
     tinyml_node_loop();
 }
 """
-    (runtime_dir / "tinyml_route_node.ino").write_text(ino_sketch, encoding="utf-8")
+    (runtime_dir / f"{runtime_dir.name}.ino").write_text(ino_sketch, encoding="utf-8")
     print(f"[OK] Exported INT8 TinyML C++ headers ({total_bytes} bytes) | FP32/INT8 parity={parity:.4f}")
     return {"model_bytes": float(total_bytes), "quant_parity": round(parity, 4)}
 
@@ -556,7 +556,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ckpt", type=Path, default=base / "artifacts" / "tinyml_tof_nav.pt")
     parser.add_argument("--dataset", type=Path, default=base / "data" / "tof_route_dataset.npz")
-    parser.add_argument("--out-dir", type=Path, default=base / "esp32s3_runtime")
+    parser.add_argument("--out-dir", type=Path, default=base.parents[1] / "firmware" / "u_s3_tinyml")
     return parser.parse_args(argv)
 
 

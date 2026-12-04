@@ -154,9 +154,9 @@ proyecto-robot-autonomo/
 ├── software/
 │   ├── README.md
 │   ├── firmware/
-│   │   ├── platformio.ini (env:esp32-s3-devkitc-1)
-│   │   ├── include/ (robot_config.h, tb6612_driver.h, sensor_manager.h, display_manager.h, audio_manager.h, navigation_controller.h)
-│   │   └── src/ (main.cpp, tb6612_driver.cpp, sensor_manager.cpp, display_manager.cpp, audio_manager.cpp, navigation_controller.cpp)
+│   │   ├── u1_baquelita/ (u1_baquelita.ino, main.cpp, robot_config.h, tb6612_driver.*, sensor_manager.*, navigation_controller.*)
+│   │   ├── u_s3_tinyml/ (u_s3_tinyml.ino, tinyml_tof_nav_model.h, tof_tinyml_inference.h, tinyml_route_node_app.hpp)
+│   │   └── platformio.ini (esp32doit-devkit-v1, esp32-s3-tinyml-node)
 │   └── ai_training/ (worlds/, models/robot_diferencial.urdf.xacro, launch/, training/, tof/, tools/, policies/, docs/)
 ├── dataset_shoes/ (dataset YOLO de zapatos: images/, labels/, data.yaml, README.md)
 ├── FOTOS/ (material crudo: zapatos, sillas, mochilas, manos; ver README.md)

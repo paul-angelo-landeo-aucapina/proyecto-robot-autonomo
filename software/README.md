@@ -45,16 +45,16 @@ graph TD
 ## 2. Avances Implementados y Estado del Arte
 
 ### A. Firmware Modular para `ESP32-S3-DevKitC-1` (`software/firmware/`)
-- **Separación de Buses I2C (`I2C0` + `I2C1`)**: Los sensores críticos de control (`MPU6050` en `0x68` + `2x VL53L0X` en `0x30`/`0x29`) corren a $400\text{ kHz}$ en `I2C0` (`GPIO 8/9`), mientras que las dos pantallas OLED `SSD1306` corren aisladas en `I2C1` (`GPIO 12/13`) refrescadas a $8\text{ Hz}$ por [`DisplayManager`](firmware/include/display_manager.h) sin bloquear el lazo determinista de $50\text{ Hz}$.
-- **Audio Digital I2S (`INMP441`)**: [`AudioManager`](firmware/include/audio_manager.h) muestrea el micrófono MEMS digital por DMA (`16 kHz` mono, `GPIO 4/5/6`) sin bloquear la máquina de estados de navegación.
-- **Control de Rumbo Consistente (`REP-103`)**: [`NavigationController`](firmware/include/navigation_controller.h) unifica la convención de signo angular ($+Z$ antihorario / izquierda) entre el mantenimiento de rumbo en línea recta (`Heading Hold PI` con $K_p = 2.852, K_i = 0.384$) y los giros pivote de $\pm 90^\circ$.
+- **Separación de Buses I2C (`I2C0` + `I2C1`)**: Los sensores críticos de control (`MPU6050` en `0x68` + `2x VL53L0X` en `0x30`/`0x29`) corren a $400\text{ kHz}$ en `I2C0`, mientras que [`DisplayManager`](firmware/u1_baquelita/display_manager.h) queda deshabilitado automáticamente en la baquelita `U1` (y disponible para `AJV v2.0`).
+- **Audio Digital I2S (`INMP441`)**: [`AudioManager`](firmware/u1_baquelita/audio_manager.h) muestrea el micrófono MEMS digital por DMA en la variante standalone `v2.0`.
+- **Control de Rumbo Consistente (`REP-103`)**: [`NavigationController`](firmware/u1_baquelita/navigation_controller.h) unifica la convención de signo angular ($+Z$ antihorario / izquierda) entre el mantenimiento de rumbo en línea recta (`Heading Hold PI` con $K_p = 2.852, K_i = 0.384$) y los giros pivote de $\pm 90^\circ$.
 
 ### B. Simulación Física y Aprendizaje por Refuerzo (`software/ai_training/`)
 - **Mundos SDF 1.8 (Gazebo Harmonic)**:
   - [`worlds/laberinto_obstaculos.world`](ai_training/worlds/laberinto_obstaculos.world): Recinto cerrado para validación reactiva ante obstáculos.
   - [`worlds/pista_rampa_y_plano.world`](ai_training/worlds/pista_rampa_y_plano.world): Pista con inclinación de $12.7^\circ$ para evaluar tracción y adherencia.
 - **Modelo URDF Actualizado**: [`robot_diferencial.urdf.xacro`](ai_training/models/robot_diferencial.urdf.xacro) refleja las cotas del chasis MDF ($14.9 \times 10.0 / 15.0\text{ cm}$), PCB AJV ($9 \times 15\text{ cm}$), vía ($130\text{ mm}$), rueda loca frontal (batalla $68\text{ mm}$) y sensores ToF a $\pm 20^\circ$.
-- **Exportación a C++**: Ganancias exportadas en [`politica_optima_esp32.h`](ai_training/policies/politica_optima_esp32.h) y alineadas en [`robot_config.h`](firmware/include/robot_config.h).
+- **Exportación a C++**: Ganancias exportadas en [`politica_optima_esp32.h`](ai_training/policies/politica_optima_esp32.h) y alineadas en [`robot_config.h`](firmware/u1_baquelita/robot_config.h); modelo TinyML INT8 exportado directo al sketch [`u_s3_tinyml.ino`](firmware/u_s3_tinyml/u_s3_tinyml.ino).
 
 ---
 
