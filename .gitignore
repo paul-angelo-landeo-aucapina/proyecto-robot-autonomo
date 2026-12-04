@@ -8,6 +8,7 @@ __pycache__/
 *$py.class
 
 # Training runs, tensorboard logs & checkpoints
+archive/rpi_vision/local_ignored/runs/
 runs/
 runs_*/
 *.log
@@ -15,12 +16,13 @@ runs_*/
 .pytest_cache/
 
 # Datasets & YOLO training weights/outputs
+archive/rpi_vision/local_ignored/
+archive/rpi_vision/dataset_indoor/images/
+archive/rpi_vision/dataset_indoor/labels/
 datasets/
-dataset_indoor/images/
-dataset_indoor/labels/
 entrenamiento_yolo_robot/
 *.pt
-!yolo11n.pt
+!archive/rpi_vision/models/yolo11n.pt
 
 # Local developer overrides & environment variables
 .env
@@ -41,5 +43,6 @@ Thumbs.db
 desktop.ini
 
 # Artefactos locales de trabajo (descargas COCO, grids, pruebas)
+archive/rpi_vision/work/
 work/
 

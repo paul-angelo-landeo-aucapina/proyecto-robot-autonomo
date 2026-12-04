@@ -1,0 +1,6 @@
+{
+  "val_accuracy": 0.9958,
+  "emergency_stop_recall": 1.0,
+  "train_samples": 9600,
+  "val_samples": 2400
+}

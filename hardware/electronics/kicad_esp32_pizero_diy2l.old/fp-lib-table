@@ -1,4 +1,0 @@
-(fp_lib_table
-	(version 7)
-	(lib (name "ajv_diy2l_lib")(type "KiCad")(uri "${KIPRJMOD}/ajv_diy2l_lib.pretty")(options "")(descr "AJV DIY 2-layer THT footprints"))
-)
