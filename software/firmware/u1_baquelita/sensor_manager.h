@@ -66,8 +66,13 @@ private:
 
     float _gyroZOffset;
     float _currentHeading;
+    bool _mpuReady;
+    bool _tofFrontReady;
+    bool _tofRearReady;
 
     bool initMPU6050();
     float readRawGyroZ();
     void updateBatteryVoltage();
+    void scanI2C0Bus();
+    static void readToFDistance(Adafruit_VL53L0X& tof, bool ready, uint16_t& outMm, bool& outValid);
 };

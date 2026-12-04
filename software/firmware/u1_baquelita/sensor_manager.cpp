@@ -1,8 +1,37 @@
 #include "sensor_manager.h"
 
 SensorManager::SensorManager()
-    : _gyroZOffset(0.0f), _currentHeading(0.0f) {
-    _readings = {2000, 2000, 0.0f, 0.0f, 7.40f, 50, false, false};
+    : _gyroZOffset(0.0f),
+      _currentHeading(0.0f),
+      _mpuReady(false),
+      _tofFrontReady(false),
+      _tofRearReady(false) {
+    _readings = {
+        Config::TOF_CLEAR_DEFAULT_MM,
+        Config::TOF_CLEAR_DEFAULT_MM,
+        0.0f,
+        0.0f,
+        7.40f,
+        50,
+        false,
+        false
+    };
+}
+
+void SensorManager::scanI2C0Bus() {
+    Serial.print("[I2C0] Detected addresses:");
+    uint8_t found = 0;
+    for (uint8_t addr = 0x08; addr < 0x78; ++addr) {
+        Wire.beginTransmission(addr);
+        if (Wire.endTransmission() == 0) {
+            Serial.printf(" 0x%02X", addr);
+            found++;
+        }
+    }
+    if (found == 0) {
+        Serial.print(" NONE (check SDA=21/SCL=22 and 3.3V)");
+    }
+    Serial.println();
 }
 
 bool SensorManager::begin() {
@@ -10,7 +39,7 @@ bool SensorManager::begin() {
     Wire.begin(Config::PIN_I2C0_SDA, Config::PIN_I2C0_SCL, Config::I2C_FREQ);
     delay(50);
 
-    // 2. Configure battery voltage sense ADC pin (ADC1_CH0)
+    // 2. Configure battery voltage sense ADC pin
     pinMode(Config::PIN_VBAT_ADC, INPUT);
     analogReadResolution(12);
     updateBatteryVoltage();
@@ -23,34 +52,35 @@ bool SensorManager::begin() {
     delay(20);
 
     // 4. Initialize MPU6050
-    bool mpuOk = initMPU6050();
-    if (!mpuOk) {
+    _mpuReady = initMPU6050();
+    if (!_mpuReady) {
         Serial.println("[ERROR] MPU6050 initialization failed at 0x68");
     } else {
         Serial.println("[OK] MPU6050 detected and configured (I2C0)");
     }
 
-    // 5. Sequential Boot of Left ToF (Reassign address to 0x30)
+    // 5. Sequential Boot of Front ToF (Reassign address to 0x30)
     digitalWrite(Config::PIN_XSHUT_LEFT, HIGH);
-    delay(15);
-    bool tofLeftOk = _tofLeft.begin(Config::ADDR_TOF_LEFT, false, &Wire);
-    if (!tofLeftOk) {
-        Serial.printf("[ERROR] Left ToF failed to initialize at 0x%02X\n", Config::ADDR_TOF_LEFT);
+    delay(20);
+    _tofFrontReady = _tofLeft.begin(Config::ADDR_TOF_LEFT, false, &Wire);
+    if (!_tofFrontReady) {
+        Serial.printf("[ERROR] Front ToF (J5) failed at 0x%02X\n", Config::ADDR_TOF_LEFT);
     } else {
-        Serial.printf("[OK] Left ToF initialized and reassigned to 0x%02X\n", Config::ADDR_TOF_LEFT);
+        Serial.printf("[OK] Front ToF (J5) initialized at 0x%02X\n", Config::ADDR_TOF_LEFT);
     }
 
-    // 6. Sequential Boot of Right ToF (Keep default address 0x29)
+    // 6. Sequential Boot of Rear ToF (Keep default address 0x29)
     digitalWrite(Config::PIN_XSHUT_RIGHT, HIGH);
-    delay(15);
-    bool tofRightOk = _tofRight.begin(Config::ADDR_TOF_RIGHT, false, &Wire);
-    if (!tofRightOk) {
-        Serial.printf("[ERROR] Right ToF failed to initialize at 0x%02X\n", Config::ADDR_TOF_RIGHT);
+    delay(20);
+    _tofRearReady = _tofRight.begin(Config::ADDR_TOF_RIGHT, false, &Wire);
+    if (!_tofRearReady) {
+        Serial.printf("[ERROR] Rear ToF (J6) failed at 0x%02X\n", Config::ADDR_TOF_RIGHT);
     } else {
-        Serial.printf("[OK] Right ToF initialized at default 0x%02X\n", Config::ADDR_TOF_RIGHT);
+        Serial.printf("[OK] Rear ToF (J6) initialized at 0x%02X\n", Config::ADDR_TOF_RIGHT);
     }
 
-    return mpuOk && tofLeftOk && tofRightOk;
+    scanI2C0Bus();
+    return _mpuReady && _tofFrontReady && _tofRearReady;
 }
 
 bool SensorManager::initMPU6050() {
@@ -122,10 +152,44 @@ void SensorManager::updateBatteryVoltage() {
     _readings.vbatPercent = (uint8_t)constrain((int)pct, 0, 100);
 }
 
+void SensorManager::readToFDistance(Adafruit_VL53L0X& tof, bool ready, uint16_t& outMm, bool& outValid) {
+    if (!ready) {
+        outMm = Config::TOF_CLEAR_DEFAULT_MM;
+        outValid = false;
+        return;
+    }
+
+    // Zero-initialize struct so failed I2C transactions never expose uninitialized stack memory
+    VL53L0X_RangingMeasurementData_t measure = {};
+    measure.RangeStatus = 4;
+    VL53L0X_Error err = tof.rangingTest(&measure, false);
+
+    if (err != VL53L0X_ERROR_NONE) {
+        outMm = Config::TOF_CLEAR_DEFAULT_MM;
+        outValid = false;
+        return;
+    }
+
+    if (measure.RangeStatus == 4) {
+        // Out of range / open space (> ~2 m): treat as clear while flagging invalid close range
+        outMm = Config::TOF_CLEAR_DEFAULT_MM;
+        outValid = true;
+        return;
+    }
+
+    if (measure.RangeMilliMeter <= Config::TOF_MAX_VALID_MM) {
+        outMm = measure.RangeMilliMeter;
+        outValid = true;
+    } else {
+        outMm = Config::TOF_CLEAR_DEFAULT_MM;
+        outValid = true;
+    }
+}
+
 void SensorManager::update(float dtSec) {
     // 1. Gyroscope reading & integration (+headingDeg = CCW / Left)
-    float rawRate = readRawGyroZ();
-    float correctedRate = rawRate - _gyroZOffset;
+    float rawRate = _mpuReady ? readRawGyroZ() : 0.0f;
+    float correctedRate = _mpuReady ? (rawRate - _gyroZOffset) : 0.0f;
 
     if (fabs(correctedRate) < 0.25f) {
         correctedRate = 0.0f;
@@ -135,29 +199,11 @@ void SensorManager::update(float dtSec) {
     _currentHeading += correctedRate * dtSec;
     _readings.headingDeg = _currentHeading;
 
-    // 2. Read Left ToF (VL53L0X)
-    VL53L0X_RangingMeasurementData_t measureLeft;
-    _tofLeft.rangingTest(&measureLeft, false);
-    if (measureLeft.RangeStatus != 4) {
-        _readings.distLeftMm = measureLeft.RangeMilliMeter;
-        _readings.leftValid = true;
-    } else {
-        _readings.distLeftMm = 2000;
-        _readings.leftValid = false;
-    }
+    // 2. Read Front (0x30) and Rear (0x29) VL53L0X sensors safely
+    readToFDistance(_tofLeft, _tofFrontReady, _readings.distLeftMm, _readings.leftValid);
+    readToFDistance(_tofRight, _tofRearReady, _readings.distRightMm, _readings.rightValid);
 
-    // 3. Read Right ToF (VL53L0X)
-    VL53L0X_RangingMeasurementData_t measureRight;
-    _tofRight.rangingTest(&measureRight, false);
-    if (measureRight.RangeStatus != 4) {
-        _readings.distRightMm = measureRight.RangeMilliMeter;
-        _readings.rightValid = true;
-    } else {
-        _readings.distRightMm = 2000;
-        _readings.rightValid = false;
-    }
-
-    // 4. Sample 2S battery divider
+    // 3. Sample 2S battery divider
     updateBatteryVoltage();
 }
 

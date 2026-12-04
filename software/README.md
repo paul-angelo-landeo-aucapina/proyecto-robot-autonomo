@@ -44,23 +44,22 @@ graph TD
 
 ## 2. Avances Implementados y Estado del Arte
 
-### A. Firmware Modular para `ESP32-S3-DevKitC-1` (`software/firmware/`)
-- **Separación de Buses I2C (`I2C0` + `I2C1`)**: Los sensores críticos de control (`MPU6050` en `0x68` + `2x VL53L0X` en `0x30`/`0x29`) corren a $400\text{ kHz}$ en `I2C0`, mientras que [`DisplayManager`](firmware/u1_baquelita/display_manager.h) queda deshabilitado automáticamente en la baquelita `U1` (y disponible para `AJV v2.0`).
-- **Audio Digital I2S (`INMP441`)**: [`AudioManager`](firmware/u1_baquelita/audio_manager.h) muestrea el micrófono MEMS digital por DMA en la variante standalone `v2.0`.
-- **Control de Rumbo Consistente (`REP-103`)**: [`NavigationController`](firmware/u1_baquelita/navigation_controller.h) unifica la convención de signo angular ($+Z$ antihorario / izquierda) entre el mantenimiento de rumbo en línea recta (`Heading Hold PI` con $K_p = 2.852, K_i = 0.384$) y los giros pivote de $\pm 90^\circ$.
+### A. Firmware Dual-MCU (`DOIT ESP32` + `ESP32-S3-DevKitC-1`) (`software/firmware/`)
+- **Controlador físico `U1` (`u1_baquelita/`)**: Corre a $50\text{ Hz}$ en el `DOIT ESP32` soldado en baquelita con [`TB6612Driver`](firmware/u1_baquelita/tb6612_driver.h), [`SensorManager`](firmware/u1_baquelita/sensor_manager.h) (`MPU6050 0x68`, `VL53L0X` Frontal `0x30` + Trasero `0x29`, divisor `VBAT GPIO34`) y [`NavigationController`](firmware/u1_baquelita/navigation_controller.h) (`REP-103`, $K_p = 2.852, K_i = 0.384$). Se eliminaron los módulos OLED, micrófono `INMP441`, servo pan y Raspberry Pi Zero 2 W.
+- **Coprocesador TinyML `U_S3` (`u_s3_tinyml/`)**: Corre en el `ESP32-S3-DevKitC-1` conectado por los 4 cables de `J_BUS` (`UART1` <-> `UART2` a `115200 baud`), levantando el Wi-Fi SoftAP (`AJV_ROBOT_TINYML`) y ejecutando inferencia TinyML INT8 (`816 B`) de obstáculos a $20\text{ Hz}$.
 
-### B. Simulación Física y Aprendizaje por Refuerzo (`software/ai_training/`)
+### B. Simulación Física e IA (`software/ai_training/`)
 - **Mundos SDF 1.8 (Gazebo Harmonic)**:
   - [`worlds/laberinto_obstaculos.world`](ai_training/worlds/laberinto_obstaculos.world): Recinto cerrado para validación reactiva ante obstáculos.
   - [`worlds/pista_rampa_y_plano.world`](ai_training/worlds/pista_rampa_y_plano.world): Pista con inclinación de $12.7^\circ$ para evaluar tracción y adherencia.
 - **Modelo URDF Actualizado**: [`robot_diferencial.urdf.xacro`](ai_training/models/robot_diferencial.urdf.xacro) refleja las cotas del chasis MDF ($14.9 \times 10.0 / 15.0\text{ cm}$), PCB AJV ($9 \times 15\text{ cm}$), vía ($130\text{ mm}$), rueda loca frontal (batalla $68\text{ mm}$) y sensores ToF a $\pm 20^\circ$.
-- **Exportación a C++**: Ganancias exportadas en [`politica_optima_esp32.h`](ai_training/policies/politica_optima_esp32.h) y alineadas en [`robot_config.h`](firmware/u1_baquelita/robot_config.h); modelo TinyML INT8 exportado directo al sketch [`u_s3_tinyml.ino`](firmware/u_s3_tinyml/u_s3_tinyml.ino).
+- **Exportación a C++**: Ganancias exportadas en [`politica_optima_esp32.h`](ai_training/policies/politica_optima_esp32.h), constantes de control en [`robot_config.h`](firmware/u1_baquelita/robot_config.h) y red TinyML INT8 exportada directo al sketch [`u_s3_tinyml.ino`](firmware/u_s3_tinyml/u_s3_tinyml.ino).
 
 ---
 
 ## 3. Organización de Subdirectorios
 
-- **[`firmware/`](firmware/):** **[Activo]** Firmware C++17 dual-target (`[env:esp32-s3-devkitc-1]` para `AJV v2.0` con ToF frontal dual $\pm 20^\circ$ y `[env:esp32doit-devkit-v1]` para `AJV-PiZero v3.1` con ToF **Frontal $0^\circ$ + Trasero $180^\circ$**), con drivers `TB6612FNG`, `MPU6050`, `2x VL53L0X`, `SSD1306 OLED` (dual o único `0x3C`), `INMP441` y puente `UART2` con Raspberry Pi Zero 2 W.
+- **[`firmware/`](firmware/):** **[Activo]** Sketches listos para **Arduino IDE**: `u1_baquelita/` (`DOIT ESP32` baquelita) y `u_s3_tinyml/` (`ESP32-S3-DevKitC-1` ruta Wi-Fi + TinyML). Consultar [firmware/README.md](firmware/README.md).
 - **[`ai_training/`](ai_training/):** **[Activo]** Simulación física, mundos SDF, modelo URDF actualizado, entrenamiento DQN PyTorch y simulador visual 2D. Consultar el [README de ai_training](ai_training/README.md).
 - **`core_control/` y `simulation/`:** `core_control/` contiene el runtime de navegación y visión para la Raspberry Pi; `simulation/` agrupa escenarios y guías de Gazebo. Consultar sus README respectivos.
 
