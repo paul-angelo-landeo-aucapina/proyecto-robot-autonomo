@@ -2472,110 +2472,6 @@
 			)
 		)
 	)
-	(footprint "ajv_baquelita_lib:AJV_Fuse_5x20mm_P17_78"
-		(layer "F.Cu")
-		(uuid "5417dd6f-13cc-45b3-b7b3-d939cb0bb594")
-		(at 90.71 124.21)
-		(descr "5x20mm PCB Fuse Holder snapped to 17.78mm (7 holes)")
-		(property "Reference" "F1"
-			(at 8.89 -4.5 0)
-			(layer "F.Fab")
-			(uuid "7c18aa3a-a548-4503-b83a-7f65687f468c")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
-		(property "Value" "F1_BRIDGE"
-			(at 8.89 4.5 0)
-			(layer "F.Fab")
-			(hide yes)
-			(uuid "62bc7d2b-4c20-4e33-8600-f942051c4c75")
-			(effects
-				(font
-					(size 1 1)
-					(thickness 0.15)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 0 0 0)
-			(layer "F.Fab")
-			(hide yes)
-			(uuid "b283bd83-7bdf-4283-ab93-7cc2d4f0932a")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 0 0 0)
-			(layer "F.Fab")
-			(hide yes)
-			(uuid "87ec8a26-a0b1-494b-84ca-7e95edf0bc89")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(duplicate_pad_numbers_are_jumpers no)
-		(fp_rect
-			(start -1.8 -3.2)
-			(end 19.58 3.2)
-			(stroke
-				(width 0.15)
-				(type solid)
-			)
-			(fill no)
-			(layer "F.SilkS")
-			(uuid "0f8109ce-e576-4450-bfe0-0f45069f5d58")
-		)
-		(fp_rect
-			(start -2.2 -3.6)
-			(end 19.98 3.6)
-			(stroke
-				(width 0.05)
-				(type solid)
-			)
-			(fill no)
-			(layer "F.CrtYd")
-			(uuid "581cd76a-3a5b-4e0a-8658-d83aa60517b8")
-		)
-		(pad "1" thru_hole rect
-			(at 0 0)
-			(size 2.4 2.4)
-			(drill 1.3)
-			(layers "*.Cu" "*.Mask")
-			(remove_unused_layers no)
-			(net "/VBAT_SW")
-			(uuid "ecee2be5-3dfc-4d6e-b047-c264e0d8fda7")
-		)
-		(pad "2" thru_hole circle
-			(at 17.78 0)
-			(size 2.4 2.4)
-			(drill 1.3)
-			(layers "*.Cu" "*.Mask")
-			(remove_unused_layers no)
-			(net "/VM")
-			(uuid "095068ef-84b8-429d-85c9-cc360eb55b85")
-		)
-		(embedded_fonts no)
-		(model "${KICAD10_3DMODEL_DIR}/Fuse.3dshapes/Fuseholder_Cylinder-5x20mm_Schurter_0031_8201_Horizontal_Open.step"
-			(offset
-				(xyz -2.36 0 0)
-			)
-			(scale
-				(xyz 1 1 1)
-			)
-			(rotate
-				(xyz 0 0 0)
-			)
-		)
-	)
 	(footprint "Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical"
 		(layer "F.Cu")
 		(uuid "711c7ab5-f38f-4b12-885e-0e142cee5025")
@@ -3409,7 +3305,7 @@
 			(drill 1.3)
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
-			(net "/VBAT_SW")
+			(net "/VM")
 			(uuid "24796f28-e854-4ee4-886f-fcbef8165d32")
 		)
 		(embedded_fonts no)
@@ -25137,6 +25033,14 @@
 		(uuid "1e201c11-68a8-4a59-90c1-1d8aca563f18")
 	)
 	(segment
+		(start 90.71 124.21)
+		(end 108.49 124.21)
+		(width 1.5)
+		(layer "B.Cu")
+		(net "/VM")
+		(uuid "26dbc4e0-5222-4dec-b711-d85a7e395661")
+	)
+	(segment
 		(start 178.34 121.67)
 		(end 179.61 121.67)
 		(width 0.45)
@@ -25217,6 +25121,14 @@
 		(uuid "7cd05792-47fc-4c7f-acc2-fd6a21e013b4")
 	)
 	(segment
+		(start 83.09 121.67)
+		(end 90.71 121.67)
+		(width 0.65)
+		(layer "B.Cu")
+		(net "/VM")
+		(uuid "90859d1b-21b1-4f4e-bd05-7b3cd0472693")
+	)
+	(segment
 		(start 103.41 67.06)
 		(end 103.41 68.33)
 		(width 0.45)
@@ -25231,6 +25143,14 @@
 		(layer "B.Cu")
 		(net "/VM")
 		(uuid "b0c0bc71-7686-475a-a607-e28a33071e45")
+	)
+	(segment
+		(start 90.71 121.67)
+		(end 90.71 124.21)
+		(width 0.65)
+		(layer "B.Cu")
+		(net "/VM")
+		(uuid "b7c4c3f2-c8a5-4e26-97a0-8533a61a9a19")
 	)
 	(segment
 		(start 102.14 120.4)
@@ -25303,22 +25223,6 @@
 		(layer "B.Cu")
 		(net "/VM")
 		(uuid "f559a596-f5c2-4a3b-86f4-b1945e6aba7f")
-	)
-	(segment
-		(start 83.09 121.67)
-		(end 90.71 121.67)
-		(width 0.65)
-		(layer "B.Cu")
-		(net "/VBAT_SW")
-		(uuid "90859d1b-21b1-4f4e-bd05-7b3cd0472693")
-	)
-	(segment
-		(start 90.71 121.67)
-		(end 90.71 124.21)
-		(width 0.65)
-		(layer "B.Cu")
-		(net "/VBAT_SW")
-		(uuid "b7c4c3f2-c8a5-4e26-97a0-8533a61a9a19")
 	)
 	(segment
 		(start 88.17 115.32)
