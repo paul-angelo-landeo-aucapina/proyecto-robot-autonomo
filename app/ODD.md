@@ -116,9 +116,9 @@ Este documento define el flujo **Organic Driven Development (ODD)** que debe seg
 
 | Entrega | Descripción | Estado | Evidencia / Comando Verificado |
 | :--- | :--- | :---: | :--- |
-| `S1` | Proyecto base, permisos LAN y tema editorial/pixel | `[ ]` | Pendiente |
-| `S2` | DTOs JSON, `FloorplanRepository` y `WorldCanvasMapper` | `[ ]` | Pendiente |
-| `S3` | Cliente WebSocket `OkHttp` + `MockWebServer` + `StateFlow` | `[ ]` | Pendiente |
-| `S4` | Pantalla `01 MAPA` (`CroquisCanvas`, coordenadas, `E-STOP`) | `[ ]` | Pendiente |
-| `S5` | Pantallas `02 CONTROL`, `03 CROQUIS` y barra inferior | `[ ]` | Pendiente |
-| `S6` | Prueba integral con `robot_runtime.py --sim` e inspección UI | `[ ]` | Pendiente |
+| `S1` | Proyecto base, permisos LAN y tema editorial/pixel | `[x]` | `gradle :app:assembleDebug` (`app-debug.apk` generado) |
+| `S2` | DTOs JSON, `FloorplanRepository` y `WorldCanvasMapper` | `[x]` | `gradle :app:testDebugUnitTest` (`WorldCanvasMapperTest`: 3/3, `ProtocolSerializationTest`: 4/4) |
+| `S3` | Cliente WebSocket `OkHttp` + `MockWebServer` + `StateFlow` | `[x]` | `gradle :app:testDebugUnitTest` (`RobotWebSocketClientTest`: 1/1, `WsUrlHelperTest`: 2/2) |
+| `S4` | Pantalla `01 MAPA` (`CroquisCanvas`, coordenadas, `E-STOP`) | `[x]` | `gradle :app:assembleDebug` + `@Preview` (`MapScreenPreview`, `CroquisCanvasPreview`) |
+| `S5` | Pantallas `02 CONTROL`, `03 CROQUIS` y barra inferior | `[x]` | `gradle :app:assembleDebug` + `@Preview` (`ControlScreenPreview`, `FloorplansScreenPreview`) |
+| `S6` | Prueba integral con `robot_runtime.py --sim` e inspección UI | `[ ]` | Pendiente de prueba integral con RPi/simulador completo |
