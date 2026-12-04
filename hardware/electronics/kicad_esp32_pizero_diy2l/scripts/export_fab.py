@@ -3,6 +3,7 @@ import os, sys, math, glob, shutil, subprocess, csv, tempfile, re, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pcbparse as PP
 import gen_etch_coupon
+import pack_unified_pdfs
 
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 NAME = PP.NAME
@@ -161,6 +162,8 @@ def main():
     print(f'[ OK ] bom.csv ({len(rows) - 1} lines)')
     # ---- etch / registration test coupon (30 x 30 mm, fixed test values, not profile dependent); failures are tracked via run()
     gen_etch_coupon.export(FAB, run=run)
+    # ---- unified 1:1 A4 sheets (toner transfer + assembly silkscreen)
+    pack_unified_pdfs.export_all(FAB)
     # ---- STEP + renders (need filled zones saved in the board)
     if not run(['pcb', 'export', 'step', '--force', '--subst-models', '--no-dnp', '-o', f'{FAB}/{NAME}.step', PCB], 'step'):
         run(['pcb', 'export', 'step', '--force', '--board-only', '-o', f'{FAB}/{NAME}.step', PCB], 'step(board-only)')
