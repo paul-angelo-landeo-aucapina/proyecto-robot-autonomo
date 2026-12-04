@@ -5,8 +5,8 @@
 /**
  * @file robot_config.h
  * @brief Canonical pinout, kinematics, and thresholds for the 2WD MDF Robot (14.9 x 10/15 cm):
- *        - Default: ESP32-S3-DevKitC-1 (44-pin) on AJV v2.0 9x15 cm PCB (Dual OLED)
- *        - TARGET_ESP32_DOIT_PIZERO: DOIT ESP32 DevKit v1 (30-pin) + RPi Zero 2 W + SG90 on AJV-PiZero v3.0 PCB (Single OLED)
+ *        - TARGET_ESP32_DOIT_PIZERO: DOIT ESP32 DevKit v1 (U1 on baquelita PCB) + ESP32-S3-DevKitC-1 (U_S3 via J_BUS)
+ *        - Default: ESP32-S3-DevKitC-1 (44-pin) standalone on AJV v2.0 9x15 cm PCB (Dual OLED)
  */
 
 namespace Config {
@@ -29,7 +29,7 @@ constexpr int SERVO_PWM_RES    = 14;      // 14-bit resolution (16384 ticks per 
 #if defined(TARGET_ESP32_DOIT_PIZERO)
 
 // ============================================================================
-// VARIANT B: AJV-PiZero v3.0 (DOIT ESP32 DevKit v1 30-pin + RPi Zero 2 W + SG90)
+// VARIANT B: Baquelita U1 (DOIT ESP32 DevKit v1) + Off-board ESP32-S3 Coprocessor (J_BUS)
 // ============================================================================
 constexpr int PIN_STBY         = 25;
 constexpr int PIN_PWMA         = 18;
@@ -44,18 +44,19 @@ constexpr int PIN_I2C0_SDA     = 21;
 constexpr int PIN_I2C0_SCL     = 22;
 constexpr uint32_t I2C_FREQ    = 400000;
 
-// Secondary I2C1 Bus (Single SSD1306 OLED Display at 0x3C)
+// Secondary I2C1 Bus (SSD1306 OLED removed on physical baquelita board)
 constexpr int PIN_I2C1_SDA     = 4;
 constexpr int PIN_I2C1_SCL     = 14;
+constexpr bool ENABLE_DISPLAY   = false;
 constexpr bool ENABLE_DUAL_OLED = false;
 constexpr bool OLED_2_ON_I2C0   = false;
 
-// ToF XSHUT & IMU Interrupt Pins
+// ToF XSHUT & IMU Interrupt Pins (MPU6050 polled via I2C0; INT pin not wired)
 constexpr int PIN_XSHUT_LEFT   = 32;
 constexpr int PIN_XSHUT_RIGHT  = 33;
-constexpr int PIN_IMU_INT      = 35;      // Input-only GPIO35
+constexpr int PIN_IMU_INT      = -1;
 
-// INMP441 I2S Digital MEMS Microphone (disabled on AJV-PiZero; kept optional for standalone)
+// INMP441 I2S Digital MEMS Microphone (removed on baquelita)
 constexpr bool ENABLE_MIC_AUDIO = false;
 constexpr int PIN_I2S_WS       = 2;
 constexpr int PIN_I2S_SCK      = 15;
@@ -67,12 +68,12 @@ constexpr int PIN_VBAT_ADC     = 34;
 // ToF Topology: false = 2x Front (±20° L/R), true = Front (0°, 0x30) + Rear (180°, 0x29)
 constexpr bool TOF_FRONT_REAR_LAYOUT = true;
 
-// Raspberry Pi Zero 2 W UART2 Bridge (fixed elevated forward camera, no SG90 servo)
+// Off-board Coprocessor UART2 Bridge via J_BUS (ESP32-S3 TinyML + Wi-Fi route node)
 constexpr bool ENABLE_SERVO_PAN        = false;
 constexpr bool ENABLE_PI_VISION_BRIDGE = true;
 constexpr int PIN_SERVO_PAN    = -1;
-constexpr int PIN_PI_RX        = 16;      // ESP32 RX2 <- RPi GPIO14 (TXD0) via 330R
-constexpr int PIN_PI_TX        = 17;      // ESP32 TX2 -> RPi GPIO15 (RXD0) via 330R
+constexpr int PIN_PI_RX        = 16;      // U1 RX2 <- R8 (330R) <- J_BUS:8 <- ESP32-S3 GPIO17 (TX1)
+constexpr int PIN_PI_TX        = 17;      // U1 TX2 -> R9 (330R) -> J_BUS:10 -> ESP32-S3 GPIO18 (RX1)
 constexpr uint32_t PI_UART_BAUD = 115200;
 constexpr uint32_t PI_WATCHDOG_MS = 800;
 
@@ -97,6 +98,7 @@ constexpr uint32_t I2C_FREQ    = 400000;
 // Secondary I2C1 Bus (Dual SSD1306 OLED Displays)
 constexpr int PIN_I2C1_SDA     = 12;
 constexpr int PIN_I2C1_SCL     = 13;
+constexpr bool ENABLE_DISPLAY   = true;
 constexpr bool ENABLE_DUAL_OLED = true;
 constexpr bool OLED_2_ON_I2C0   = false; // Set true if JP1/JP2 jumpers select I2C0 (both 0x3C)
 
@@ -153,8 +155,9 @@ constexpr float HEADING_KI              = 0.384f;// Tuned Heading Hold Ki
 constexpr float ROTATION_SPEED_PWM      = 150.0f;// PWM speed for 90-degree pivot turns
 
 // --- Timing Loops ---
-constexpr uint32_t CONTROL_LOOP_MS  = 20;  // 50 Hz deterministic control loop
-constexpr uint32_t DISPLAY_LOOP_MS  = 125; // 8 Hz non-blocking OLED refresh
-constexpr uint32_t TELEMETRY_MS     = 250; // 4 Hz Serial telemetry
+constexpr uint32_t CONTROL_LOOP_MS     = 20;  // 50 Hz deterministic control loop
+constexpr uint32_t BRIDGE_TELEMETRY_MS = 50;  // 20 Hz UART2 telemetry to ESP32-S3 TinyML node
+constexpr uint32_t DISPLAY_LOOP_MS     = 125; // 8 Hz non-blocking OLED refresh
+constexpr uint32_t TELEMETRY_MS        = 250; // 4 Hz USB Serial debug telemetry
 
 } // namespace Config

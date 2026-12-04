@@ -35,17 +35,13 @@ uint8_t piRxIdx = 0;
 void sendPiTelemetry() {
 #if defined(TARGET_ESP32_DOIT_PIZERO)
     const SensorReadings& r = sensors.getReadings();
-    const AudioStatus& a = audio.getStatus();
     PiSerial.printf(
-        "TEL:%u,%u,%.1f,%.2f,%u,%d,%d,%d\n",
+        "TEL:%u,%u,%.1f,%.2f,%d\n",
         r.distFrontMm(),
         r.distRearMm(),
         r.headingDeg,
         r.vbatVolts,
-        a.levelPercent,
-        (int)nav.getState(),
-        (int)appliedLeftPwm,
-        (int)appliedRightPwm
+        (int)nav.getState()
     );
 #endif
 }
@@ -105,7 +101,26 @@ void parsePiVisionLine(const char* line) {
         return;
     }
 
-    // Format: CMD:<linear_pwm>,<steer_pwm>[,<pan_deg>]
+    // TinyML coprocessor format: $TINYML,<linear_pwm>,<steer_pwm>,<action_id>
+    if (strncmp(line, "$TINYML,", 8) == 0) {
+        int lin = 0;
+        int steer = 0;
+        int act = 0;
+        if (sscanf(line + 8, "%d,%d,%d", &lin, &steer, &act) >= 2) {
+            if (act == 3) { // TINYML_EMERGENCY_STOP
+                piLinearPwm = 0;
+                piSteerPwm = 0;
+            } else {
+                piLinearPwm = constrain(lin, -255, 255);
+                piSteerPwm = constrain(steer, -255, 255);
+            }
+            lastPiPacketMs = millis();
+            piTargetActive = true;
+        }
+        return;
+    }
+
+    // Legacy / direct bridge format: CMD:<linear_pwm>,<steer_pwm>[,<pan_deg>]
     if (strncmp(line, "CMD:", 4) != 0) {
         return;
     }
@@ -196,8 +211,8 @@ void setup() {
 
     Serial.println("\n====================================================");
 #if defined(TARGET_ESP32_DOIT_PIZERO)
-    Serial.println("   2WD MINI AUTONOMOUS ROBOT - FIRMWARE v3.2        ");
-    Serial.println("   DOIT ESP32 30P + RPi Zero 2W + Cam + F/R ToF     ");
+    Serial.println("   2WD MINI AUTONOMOUS ROBOT - U1 FIRMWARE v4.0     ");
+    Serial.println("   DOIT ESP32 (Baquelita) + ESP32-S3 TinyML Bridge  ");
 #else
     Serial.println("   2WD MINI AUTONOMOUS ROBOT - FIRMWARE v3.2        ");
     Serial.println("   ESP32-S3-DevKitC + AJV 9x15cm PCB + Dual OLED    ");
@@ -216,11 +231,15 @@ void setup() {
         Serial.println("[BOOT] Initializing INMP441 I2S Microphone...");
         audio.begin();
     } else {
-        Serial.println("[BOOT] Audio microphone disabled by config (AJV-PiZero).");
+        Serial.println("[BOOT] Audio microphone disabled by config.");
     }
 
-    Serial.println("[BOOT] Initializing SSD1306 OLED Display Subsystem...");
-    displays.begin(Wire);
+    if (Config::ENABLE_DISPLAY) {
+        Serial.println("[BOOT] Initializing SSD1306 OLED Display Subsystem...");
+        displays.begin(Wire);
+    } else {
+        Serial.println("[BOOT] OLED display disabled by baquelita config.");
+    }
 
     if (Config::ENABLE_SERVO_PAN) {
         servoPan.begin();
@@ -228,7 +247,7 @@ void setup() {
     if (Config::ENABLE_PI_VISION_BRIDGE) {
 #if defined(TARGET_ESP32_DOIT_PIZERO)
         PiSerial.begin(Config::PI_UART_BAUD, SERIAL_8N1, Config::PIN_PI_RX, Config::PIN_PI_TX);
-        Serial.printf("[OK] RPi Zero 2 W UART2 Bridge active on RX=%d / TX=%d @ %lu baud\n",
+        Serial.printf("[OK] ESP32-S3 UART2 Bridge active on RX=%d / TX=%d @ %lu baud\n",
                       Config::PIN_PI_RX, Config::PIN_PI_TX, (unsigned long)Config::PI_UART_BAUD);
 #endif
     }
@@ -264,24 +283,35 @@ void loop() {
         bool obstacleFront = Config::TOF_FRONT_REAR_LAYOUT
             ? (r.distFrontMm() < Config::TOF_OBSTACLE_DIST_MM)
             : (r.distLeftMm < Config::TOF_OBSTACLE_DIST_MM || r.distRightMm < Config::TOF_OBSTACLE_DIST_MM);
+        bool criticalFront = Config::TOF_FRONT_REAR_LAYOUT
+            ? (r.distFrontMm() < Config::TOF_CRITICAL_DIST_MM)
+            : (r.distLeftMm < Config::TOF_CRITICAL_DIST_MM || r.distRightMm < Config::TOF_CRITICAL_DIST_MM);
         bool obstacleRear = Config::TOF_FRONT_REAR_LAYOUT &&
                             (r.distRearMm() < Config::TOF_CRITICAL_REAR_MM);
-        bool blockedInVisionDir = (piLinearPwm >= 0 && obstacleFront) || (piLinearPwm < 0 && obstacleRear);
+        bool blockedInBridgeDir = criticalFront ||
+                                  (piLinearPwm > 0 && obstacleFront) ||
+                                  (piLinearPwm < 0 && obstacleRear);
 
-        // Hardware ToF obstacle avoidance always overrides Raspberry Pi vision commands
-        if (piTargetActive && !blockedInVisionDir && nav.getState() == NAV_FORWARD) {
-            int16_t leftPwm  = (int16_t)constrain(piLinearPwm - piSteerPwm, -255, 255);
-            int16_t rightPwm = (int16_t)constrain(piLinearPwm + piSteerPwm, -255, 255);
-            appliedLeftPwm = leftPwm;
-            appliedRightPwm = rightPwm;
-            motors.setMotors(leftPwm, rightPwm);
+        // Hardware ToF obstacle limits always override high-level ESP32-S3 commands
+        if (piTargetActive && !blockedInBridgeDir && nav.getState() == NAV_FORWARD) {
+            if (piLinearPwm == 0 && piSteerPwm == 0) {
+                appliedLeftPwm = 0;
+                appliedRightPwm = 0;
+                motors.brake();
+            } else {
+                int16_t leftPwm  = (int16_t)constrain(piLinearPwm - piSteerPwm, -255, 255);
+                int16_t rightPwm = (int16_t)constrain(piLinearPwm + piSteerPwm, -255, 255);
+                appliedLeftPwm = leftPwm;
+                appliedRightPwm = rightPwm;
+                motors.setMotors(leftPwm, rightPwm);
+            }
         } else {
             appliedLeftPwm = 0;
             appliedRightPwm = 0;
             nav.update(dtSec);
         }
 
-        if (now - lastPiTelemetryTime >= 100) {
+        if (now - lastPiTelemetryTime >= Config::BRIDGE_TELEMETRY_MS) {
             lastPiTelemetryTime = now;
             sendPiTelemetry();
         }

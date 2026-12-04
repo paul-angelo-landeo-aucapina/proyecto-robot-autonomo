@@ -1,6 +1,8 @@
 #pragma once
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 #include "tinyml_tof_nav_model.h"
 
 enum TinyMLNavAction : uint8_t {
@@ -19,6 +21,48 @@ struct TinyMLTelemetryInput {
     float heading_err_deg;
     float route_speed_norm;
 };
+
+struct TinyMLU1Telemetry {
+    float front_mm;
+    float rear_mm;
+    float heading_deg;
+    float vbat_volts;
+    int u1_state;
+};
+
+inline const char* tinyml_action_name(TinyMLNavAction act) {
+    switch (act) {
+        case TINYML_FOLLOW_ROUTE:   return "FOLLOW_ROUTE";
+        case TINYML_CAUTION_SLOW:   return "CAUTION_SLOW";
+        case TINYML_AVOID_TURN:     return "AVOID_TURN";
+        case TINYML_EMERGENCY_STOP: return "EMERGENCY_STOP";
+        default:                    return "UNKNOWN";
+    }
+}
+
+// Parse unified U1 telemetry lines:
+//   TEL:<front_mm>,<rear_mm>,<hdg_deg>[,<vbat_v>,<state>]
+// Also accepts legacy "TEL,<front_mm>,..." lines.
+inline bool tinyml_parse_u1_telemetry(const char* line, TinyMLU1Telemetry& out) {
+    if (!line) return false;
+    if (strncmp(line, "TEL:", 4) != 0 && strncmp(line, "TEL,", 4) != 0) {
+        return false;
+    }
+    const char* p = line + 4;
+    float f = 2000.0f;
+    float r = 2000.0f;
+    float h = 0.0f;
+    float vbat = 0.0f;
+    int st = 0;
+    int n = sscanf(p, "%f,%f,%f,%f,%d", &f, &r, &h, &vbat, &st);
+    if (n < 3) return false;
+    out.front_mm = f;
+    out.rear_mm = r;
+    out.heading_deg = h;
+    out.vbat_volts = (n >= 4) ? vbat : 0.0f;
+    out.u1_state = (n >= 5) ? st : 0;
+    return true;
+}
 
 inline int8_t tinyml_clamp_i8(float v) {
     long r = lroundf(v);

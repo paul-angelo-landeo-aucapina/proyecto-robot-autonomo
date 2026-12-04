@@ -9,6 +9,12 @@ DisplayManager::DisplayManager()
       _lastRefreshMs(0) {}
 
 bool DisplayManager::begin(TwoWire& i2c0) {
+    if (!Config::ENABLE_DISPLAY) {
+        _oled1Ready = false;
+        _oled2Ready = false;
+        return false;
+    }
+
     _wire1.begin(Config::PIN_I2C1_SDA, Config::PIN_I2C1_SCL, Config::I2C_FREQ);
     delay(20);
 
@@ -62,6 +68,10 @@ void DisplayManager::update(
     float panAngleDeg,
     bool piLinkActive
 ) {
+    if (!Config::ENABLE_DISPLAY) {
+        return;
+    }
+
     uint32_t now = millis();
     if (now - _lastRefreshMs < Config::DISPLAY_LOOP_MS) {
         return;

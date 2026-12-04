@@ -57,6 +57,13 @@ int main() {
 
     TinyMLTelemetryInput clear_in{1500.0f, 1500.0f, 0.0f, 0.0f, 1500.0f, 5.0f, 0.7f};
     assert(tinyml_infer_action(clear_in) == TINYML_FOLLOW_ROUTE);
+
+    TinyMLU1Telemetry tel{};
+    assert(tinyml_parse_u1_telemetry("TEL:642,1205,12.4,7.92,1", tel));
+    assert(tel.front_mm == 642.0f && tel.rear_mm == 1205.0f && tel.u1_state == 1);
+    assert(tinyml_parse_u1_telemetry("TEL,300,900,-15.0", tel));
+    assert(tel.front_mm == 300.0f && tel.rear_mm == 900.0f);
+    assert(!tinyml_parse_u1_telemetry("NOISE:1,2,3", tel));
     return 0;
 }
 """,
