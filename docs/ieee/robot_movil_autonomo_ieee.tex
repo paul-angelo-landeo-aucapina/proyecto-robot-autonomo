@@ -1,0 +1,267 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{placeins}
+\usepackage{url}
+\usepackage{cite}
+
+\graphicspath{{figures/}}
+
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\figurename}{Fig.}
+\renewcommand{\tablename}{TABLA}
+\renewcommand{\refname}{Referencias}
+
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\dbltopfraction}{0.88}
+\renewcommand{\textfraction}{0.08}
+
+\begin{document}
+
+\title{Robot móvil autónomo para transporte inteligente}
+
+\author{
+\IEEEauthorblockN{
+Berrocal Casanca Esau Andree,
+Cerron Melgar Kevin,
+Tacas Ximena Andrea,\\
+Yauri Pipa Julio Yauri y
+Landeo Aucapiña Paul Angelo}
+\IEEEauthorblockA{
+Facultad de Ingeniería Electrónica y Eléctrica\\
+Universidad Nacional Mayor de San Marcos\\
+Lima, Perú}
+}
+
+\maketitle
+
+\begin{abstract}
+Este artículo presenta el diseño, desarrollo, implementación física y evaluación de cierre de un robot móvil autónomo de tracción diferencial (2WD) orientado al transporte inteligente de artículos livianos en entornos interiores estructurados, tales como laboratorios y bibliotecas. La plataforma integra un chasis de MDF cortado por láser ($149.0 \times 100.0/150.0\text{ mm}$), una arquitectura electrónica modular diseñada en KiCad en dos variantes (PCB casera de doble cara y baquelita perforada), firmware dual-MCU (\texttt{DOIT ESP32} para lazo de control a $50\text{ Hz}$ y \texttt{ESP32-S3-DevKitC-1} para inferencia TinyML INT8 y punto de acceso Wi-Fi), un núcleo de navegación autónoma en Python (\texttt{core\_control} con planificación A*, localización inercial-ToF, detección NCNN y política RL), simulación en Gazebo/ROS~2 y una aplicación móvil nativa en Android. Durante la validación física se registraron dos incidencias críticas de manufactura: el subgrabado en ácido férrico ($\text{FeCl}_3$) de la PCB de dos capas por tiempo insuficiente de inmersión, generando continuidad generalizada en la placa, y la falla de la etapa reguladora Buck \texttt{MP1584EN} durante la soldadura manual en baquelita, la cual entregaba $1.5\text{ V}$ a los controladores y sensores mientras el puente~H \texttt{TB6612FNG} recibía correctamente $\sim 7\text{ V}$. En contraste, la conectividad inalámbrica por WebSocket y las interfaces de usuario (aplicación Android y panel web HTTP embebido) operaron con éxito, y las pruebas unitarias del núcleo de control autónomo y TinyML aprobaron en su totalidad ($19/19$ y $1/1$). Finalmente, se formula la hoja de ruta de ingeniería necesaria para consolidar el prototipo como una solución logística confiable en laboratorios y bibliotecas.
+\end{abstract}
+
+\section{Introducción}
+
+El traslado interno de libros, expedientes, herramientas livianas e insumos en bibliotecas y laboratorios académicos suele depender de desplazamientos manuales repetitivos que consumen tiempo operativo. La adopción de robots móviles autónomos (AMR, por sus siglas en inglés) de bajo costo permite automatizar estas entregas punto a punto sobre pasillos compartidos sin requerir modificaciones edilicias como cintas magnéticas, guías ópticas o rieles dedicados.
+
+Con esa premisa central se desarrolló la plataforma \texttt{proyecto-robot-autonomo}: un vehículo diferencial compacto (2WD más rueda loca frontal) concebido para navegar entre estaciones definidas en un croquis bidimensional (JSON), estabilizar su trayectoria rectilínea mediante fusión inercial sin encoders, evadir obstáculos dinámicos con sensores láser de tiempo de vuelo (ToF) y visión artificial, y recibir órdenes desde una aplicación móvil.
+
+El proyecto completó su ciclo de diseño mecánico, diseño electrónico, programación embebida, entrenamiento de inteligencia artificial, simulación y aplicación móvil. Este trabajo documenta de forma integral lo construido en el repositorio, analiza las dos fallas físicas ocurridas durante la fabricación de la etapa electrónica y su contraste con el éxito de la capa de software y conectividad, y establece las acciones concretas requeridas para llevar la idea principal a operación real en laboratorios y bibliotecas.
+
+\section{Diseño Planeado y Arquitectura del Sistema}
+
+La arquitectura del sistema combina una capa física de bajo nivel con una capa de cómputo de alto nivel y supervisión remota, como se resume en la Fig.~\ref{fig:arquitectura}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_arquitectura_sistema.pdf}
+\caption{Arquitectura integral del sistema, mostrando las capas de operación (app Android y panel web HTTP), cómputo superior/IA (\texttt{Raspberry Pi Zero 2 W} y \texttt{ESP32-S3}), control en tiempo real (\texttt{DOIT ESP32}) y etapa de potencia.}
+\label{fig:arquitectura}
+\end{figure*}
+
+\subsection{Plataforma Mecánica y CADs Planeados}
+
+El chasis se diseñó paramétricamente en FreeCAD y OpenSCAD (exportado en formatos \texttt{.FCStd}, \texttt{.step}, \texttt{.scad}, \texttt{.stl} y planos de corte \texttt{.dxf}/\texttt{.svg}) sobre una base de MDF de $3.0\text{ mm}$ de espesor con dimensiones de $149.0\text{ mm}$ de longitud, $100.0\text{ mm}$ de cintura frontal-media y $150.0\text{ mm}$ en la cabeza trasera en~T. La rodadura utiliza dos motores reductores TT $1{:}48$ con ruedas de $\varnothing 66.0\text{ mm}$ (vía $W_{\text{track}} = 130.0\text{ mm}$), rueda loca frontal (\textit{caster ball}, batalla longitudinal $L_{\text{wb}} = 68.0\text{ mm}$) y un despeje al suelo de $16.0\text{ mm}$.
+
+La Fig.~\ref{fig:cads} reúne los modelos CAD planeados para la plataforma completa: chasis base MDF, carcasa protectora \texttt{AJV-PiZero} en PETG/PLA con ventanas para sensores ToF frontal/trasero, plato porta-objetos superior ($105.0 \times 85.0\text{ mm}$ con reborde de $8.0\text{ mm}$), mástil fijo de cámara inclinado a $-10^\circ$ y ensamble maestro.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\textwidth]{fig_cads_planeados.png}
+\caption{Modelos CAD 3D planeados para la plataforma móvil 2WD generados desde las mallas \texttt{.stl} del repositorio: (a)~chasis base MDF, (b)~carcasa protectora \texttt{AJV-PiZero}, (c)~plato porta-objetos y mástil de cámara, y (d)~ensamble maestro completo.}
+\label{fig:cads}
+\end{figure*}
+
+Adicionalmente, el modelo analítico implementado en \texttt{simulacion\_fisica\_robot\_2wd.py} cuantificó las envolventes de tracción, consumo de corriente y flexión del MDF (Fig.~\ref{fig:curvas}). Para una tara de $0.50\text{ kg}$, la plataforma admite una carga nominal continua de $\sim 1.0\text{ kg}$ sobre pendiente de $2.5^\circ$ (con reparto de carga normal de $\sim 65.7\%$ sobre el eje motriz y $\sim 34.3\%$ sobre la rueda loca), un límite térmico transitorio de motores TT entre $1.5$ y $1.89\text{ kg}$, y una carga estimada de rotura estructural en MDF de $6.67\text{ kg}$ (factor de seguridad $2.5$ hasta $2.67\text{ kg}$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{curvas_rendimiento_robot_2wd.png}
+\caption{Curvas de rendimiento físico simulado para el chasis MDF 2WD: tracción motriz, corriente de motores TT $1{:}48$, reparto de centro de gravedad y margen estructural de flexión.}
+\label{fig:curvas}
+\end{figure}
+
+\subsection{Diseño Electrónico y PCBs Planeadas}
+
+Con el propósito de eliminar el cableado aéreo entre módulos, se diseñaron en KiCad~10 dos variantes activas de tarjeta portadora modular compatibles con los cuatro taladros M3 del chasis MDF (Fig.~\ref{fig:pcbs}):
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\includegraphics[height=3.9cm]{pcb_diy2l_top.png}\\
+{\footnotesize (a) PCB DIY 2 capas \texttt{AJV-PiZero v3.2} (Top)}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\includegraphics[height=3.9cm]{pcb_diy2l_bottom.png}\\
+{\footnotesize (b) PCB DIY 2 capas \texttt{AJV-PiZero v3.2} (Bottom)}
+\end{minipage}
+
+\vspace{0.2cm}
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\includegraphics[width=0.86\linewidth]{pcb_baquelita_top.png}\\
+{\footnotesize (c) Baquelita KiCad \texttt{AJV-PiZero} (Top)}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.47\textwidth}
+\centering
+\includegraphics[width=0.86\linewidth]{pcb_baquelita_wiring_top.png}\\
+{\footnotesize (d) Baquelita (mapa codificado de cableado Top)}
+\end{minipage}
+\caption{PCBs planeadas en KiCad~10: variante \texttt{AJV-PiZero v3.2} de doble cara para fabricación casera con transferencia térmica y ácido férrico (a--b), y variante en baquelita perforada simple cara con grilla estricta de $2.54\text{ mm}$ y mapa codificado de puentes superiores (c--d).}
+\label{fig:pcbs}
+\end{figure*}
+
+\begin{enumerate}
+\item \textbf{PCB DIY de 2 capas (\texttt{AJV-PiZero v3.2}):} placa de $100.0 \times 150.0\text{ mm}$ validada en KiCad con $0$ infracciones ERC y $0$ infracciones DRC, pistas de señal de $0.50\text{ mm}$ con separación de $0.45\text{ mm}$, pistas de potencia de $1.20$--$1.50\text{ mm}$, plano relleno \texttt{DGND} en ambas caras, zona libre de cobre bajo antena RF, portafusible \texttt{F1} de $2.5\text{ A}$ (\texttt{Littelfuse 021702.5MXP}), $84$ vías de alambre soldado ($\varnothing 1.80\text{ mm}$, anillo $0.45\text{ mm}$), cupón previo de prueba (\texttt{etch\_test\_coupon}) y Gerbers completos.
+\item \textbf{Baquelita perforada (\texttt{AJV-PiZero}):} tarjeta simple cara en grilla estricta de $2.54\text{ mm}$ con $30$ huellas, estrella formal de tierras (\texttt{PGND} $\rightarrow$ \texttt{NT1} $\rightarrow$ \texttt{SW\_GND} $\rightarrow$ \texttt{NT2} $\rightarrow$ \texttt{DGND}), diodo Schottky \texttt{1N5822} (\texttt{D2}) entre \texttt{VM} y \texttt{VIN\_BUCK}, regulador Buck \texttt{MP1584EN} calibrado a $5.05\text{ V}$, driver \texttt{TB6612FNG}, \texttt{DOIT ESP32 DevKit v1}, IMU \texttt{MPU6050}, dos sensores \texttt{VL53L0X} (\texttt{0x30} frontal / \texttt{0x29} trasero) y puente \texttt{J\_BUS} de cuatro hilos hacia el \texttt{ESP32-S3-DevKitC-1}. Esta variante omitió el fusible \texttt{F1} y concentró $197$ tramos soldados en \texttt{B.Cu}, $67$ puentes en \texttt{F.Cu} y $37$ vías.
+\end{enumerate}
+
+\subsection{Firmware Dual-MCU, Núcleo Autónomo y App Móvil}
+
+El firmware operativo activo se dividió en dos nodos sincronizados por enlace UART a $115200\text{ baudios}$ sobre \texttt{J\_BUS}:
+\begin{itemize}
+\item \textbf{Controlador en tiempo real (\texttt{u1\_baquelita} en \texttt{DOIT ESP32}):} ejecuta un lazo determinístico a $50\text{ Hz}$ con PWM \texttt{LEDC} a $20\text{ kHz}$ sobre el puente~H \texttt{TB6612FNG}, controlador PI de mantenimiento de rumbo (\textit{Heading Hold}, $K_p = 2.852$, $K_i = 0.384$) usando el giroscopio \texttt{MPU6050} sin encoders, lectura analógica de batería \texttt{2S} (\texttt{GPIO34}), arranque secuencial por \texttt{XSHUT} de ambos \texttt{VL53L0X} (\texttt{0x30} y \texttt{0x29}) y protección local prioritaria ($< 180\text{ mm}$ evasión, $< 80\text{ mm}$ parada/retroceso con guarda trasera $< 90\text{ mm}$ / $140\text{ mm}$).
+\item \textbf{Nodo de IA embebida y red (\texttt{u\_s3\_tinyml} en \texttt{ESP32-S3-DevKitC-1}):} levanta el punto de acceso Wi-Fi \texttt{AJV\_ROBOT\_TINYML} (\texttt{192.168.4.1}) con servidor HTTP en el puerto $80$ (\texttt{/}, \texttt{/route}, \texttt{/stop}, \texttt{/status}), procesa telemetría \texttt{TEL:} a $20\text{ Hz}$ e infiere una red neuronal MLP cuantizada a \texttt{INT8} ($8 \rightarrow 24 \rightarrow 16 \rightarrow 4$, $816\text{ bytes}$) con guardia de colisión a $85\text{ mm}$.
+\end{itemize}
+
+En paralelo, el módulo \texttt{software/core\_control/} implementa el núcleo autónomo para \texttt{Raspberry Pi Zero 2 W} (y modo simulado \texttt{--sim}): gestión de mapas JSON con mobiliario y puertas (\texttt{FloorplanMap}), planificación A* suavizada (\texttt{AStarPlanner}), localización por fusión de rumbo y paredes ToF (\texttt{IndoorLocalizer}), detector visual NCNN (\texttt{yolo11n\_ncnn\_model}, $256 \times 256$), política RL en NumPy puro (\texttt{nav\_dqn\_salon.json}) y servidor WebSocket (\texttt{ws://0.0.0.0:8765} a $10\text{ Hz}$). Asimismo, \texttt{software/ai\_training/} reúne mundos Gazebo Harmonic/ROS~2 Jazzy, calibración ToF y entrenamiento YOLO/TinyML, mientras \texttt{app/android/} implementa la aplicación móvil nativa en Kotlin y Jetpack Compose (\texttt{01 MAPA}, \texttt{02 CONTROL}, \texttt{03 CROQUIS} y parada de emergencia \texttt{E-STOP}).
+
+\section{Implementación Física, Fallas Encontradas y Validación}
+
+\subsection{Prototipo Físico Ensamblado}
+
+Ante los problemas iniciales de la PCB grabada químicamente, la integración física final se montó sobre una baquelita perforada elevada con separadores hexagonales M3 de latón sobre el chasis MDF de corte láser (Fig.~\ref{fig:fotos_reales}). En las vistas físicas se aprecian las ruedas motrices amarillas acopladas a los motores TT inferiores, el portapilas \texttt{2S 18650} en la zona posterior, los dos microcontroladores (\texttt{DOIT ESP32} y \texttt{ESP32-S3-N16R8}), el puente~H rojo \texttt{TB6612FNG}, el módulo Buck verde \texttt{MP1584EN} (\texttt{4R7}), el sensor \texttt{MPU-6050}, capacitores electrolíticos de desacoplo, borneras azules \texttt{KF301}, sensores \texttt{VL53L0X} y el denso entramado de puentes cableados punto a punto.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\includegraphics[height=4.3cm]{robot_real_isometrico.jpg}\\
+{\footnotesize (a) Vista isométrica del prototipo montado sobre MDF y baquelita}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\includegraphics[height=4.3cm]{robot_real_superior.jpg}\\
+{\footnotesize (b) Vista superior detallando la densidad de conexiones soldadas}
+\end{minipage}
+\caption{Implementación física real del robot móvil: se distinguen el chasis MDF 2WD, pack \texttt{2S 18650}, \texttt{DOIT ESP32}, \texttt{ESP32-S3-N16R8}, driver \texttt{TB6612FNG}, regulador Buck \texttt{MP1584EN} (\texttt{4R7}), \texttt{MPU-6050}, sensores \texttt{VL53L0X} y cableado manual sobre baquelita.}
+\label{fig:fotos_reales}
+\end{figure*}
+
+\subsection{Incidencia 1: Subgrabado de la PCB en Ácido Férrico ($\text{FeCl}_3$)}
+
+Al intentar fabricar la placa de circuito impreso mediante transferencia térmica de tóner e inmersión en ácido férrico, la tarjeta no permaneció el tiempo suficiente dentro de la solución química. Como resultado, el cobre excedente no alcanzó a disolverse por completo entre las pistas y el plano de tierra, dejando una película conductora continua y puentes microscópicos que produjeron \textbf{continuidad eléctrica en toda la placa}.
+
+En un diseño con pistas de $0.50\text{ mm}$, separaciones de $0.45\text{ mm}$ y planos \texttt{DGND} en ambas caras, la tasa de ataque del $\text{FeCl}_3$ resulta muy sensible a la temperatura del baño (óptimo entre $40$ y $45^\circ\text{C}$), a la agitación mecánica y al nivel de saturación del ácido. Al no ejecutar previamente el cupón de prueba (\texttt{etch\_test\_coupon.pdf}) ni verificar aislamiento abierto ($> 10\text{ k}\Omega$) con multímetro antes de continuar, el cortocircuito generalizado obligó a descartar esa placa y pasar al montaje en baquelita perforada.
+
+\subsection{Incidencia 2: Falla de la Etapa Buck (\texttt{MP1584EN}) al Soldar en Baquelita}
+
+Durante el soldado manual del cableado sobre la baquelita perforada, la elevada cantidad de uniones requeridas ($197$ tramos inferiores y $67$ puentes superiores en grilla de $2.54\text{ mm}$, visible en la Fig.~\ref{fig:fotos_reales}b) derivó en una falla en la etapa de regulación de voltaje. Las mediciones eléctricas verificaron que el riel de potencia \texttt{VM} hacia el puente~H \texttt{TB6612FNG} recibía correctamente $\sim 7\text{ V}$ desde el pack \texttt{2S 18650}; sin embargo, la salida del regulador Buck \texttt{MP1584EN} entregaba únicamente \textbf{$1.5\text{ V}$} hacia la etapa de microcontroladores y sensores en lugar de los $5.05\text{ V}$ necesarios.
+
+Dado que el riel \texttt{VM} estaba íntegro, el colapso de la salida del Buck a $1.5\text{ V}$ obedece técnicamente a una sobrecarga o microcorto en las redes \texttt{+5V}/\texttt{+3V3} (activando el modo de protección por límite de corriente o \textit{hiccup} del \texttt{MP1584EN}), a una soldadura defectuosa en la rama \texttt{D2} (\texttt{1N5822}) / \texttt{VIN\_BUCK} / estrella de retorno \texttt{SW\_GND}, o al deterioro térmico del módulo regulador durante el cableado sin calibración aislada previa. La ausencia de fusible \texttt{F1} y la falta de máscara antisoldante (\textit{soldermask}) incrementaron la vulnerabilidad del ensamblaje manual.
+
+\subsection{Caso de Éxito: Aplicación Móvil, Conectividad y Software}
+
+En marcado contraste con las incidencias del hardware de potencia, la capa de software, control lógico y conectividad inalámbrica funcionó satisfactoriamente. Las pruebas de comunicación realizadas mediante \textbf{WebSocket} y sobre \textbf{ambas interfaces} —la aplicación Android nativa (\texttt{app/android/}, conectada al servidor \texttt{robot\_runtime.py} en el puerto \texttt{8765}) y el panel web HTTP embebido en el \texttt{ESP32-S3} (\texttt{192.168.4.1})— lograron establecer enlace bidireccional, visualizar el estado/croquis y transmitir consignas de ruta y parada de emergencia sin fallos.
+
+De forma complementaria, la Tabla~\ref{tab:tests} resume las verificaciones automatizadas ejecutadas sobre el código final del repositorio.
+
+\begin{table}[t]
+\centering
+\caption{Resultados de Verificación de Software al Cierre}
+\label{tab:tests}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.85cm} c >{\raggedright\arraybackslash}p{3.45cm} @{}}
+\toprule
+\textbf{Módulo / Suite} & \textbf{Resultado} & \textbf{Detalle verificado} \\
+\midrule
+\texttt{core\_control/tests} & $19/19$ OK & A*, mapas, localizador, RL, NCNN y WebSocket ($0.241\text{ s}$) \\
+\texttt{tinyml\_esp32s3/tests} & $1/1$ OK & MLP INT8 ($816\text{ B}$), \texttt{val\_acc=0.9750}, paridad $0.9938$ \\
+\texttt{ai\_training/tests} & $8$ OK / $1$ ERR & Falla puntual en \texttt{should\_keep\_frame} (\texttt{collector\_mod}) \\
+\texttt{app/android} (\texttt{S1}--\texttt{S5}) & Documentado & 4 suites unitarias y \texttt{assembleDebug} en \texttt{ODD.md} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Consolidación para Transporte Autónomo en Laboratorios y Bibliotecas}
+
+La idea principal del proyecto —disponer de un robot autónomo económico para trasladar libros, carpetas, muestras o herramientas entre estaciones de bibliotecas y laboratorios— cuenta ya con los cimientos algorítmicos y de interfaz necesarios. El flujo operativo objetivo se ilustra en la Fig.~\ref{fig:flujo}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.68\textwidth]{fig_flujo_biblioteca_lab.pdf}
+\caption{Ciclo operativo completo propuesto para el transporte inteligente de artículos en laboratorios y bibliotecas, integrando selección en mapa, planificación A*, evasión dinámica de personas y confirmación de entrega.}
+\label{fig:flujo}
+\end{figure*}
+
+Para pasar del prototipo actual a una unidad confiable de servicio diario en pasillos compartidos, es indispensable resolver cinco brechas de ingeniería detalladas en la Tabla~\ref{tab:roadmap}.
+
+\begin{table*}[t]
+\centering
+\caption{Brechas del Prototipo y Arquitectura Objetivo para Servicio Real}
+\label{tab:roadmap}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{5.5cm} >{\raggedright\arraybackslash}p{8.7cm} @{}}
+\toprule
+\textbf{Dimensión} & \textbf{Estado Actual} & \textbf{Solución Objetivo} \\
+\midrule
+Electrónica y potencia & PCB casera fallida en $\text{FeCl}_3$; baquelita con Buck a $1.5\text{ V}$ sin \texttt{F1}. & Fabricar PCB FR4 industrial desde Gerbers con \textit{soldermask}, fusible \texttt{F1} $2.5\text{ A}$, protección de polaridad inversa y prueba en vacío a $5.05\text{ V}$. \\
+\addlinespace[2pt]
+Tracción y odometría & Motores TT $1{:}48$ sin encoders; carga $\sim 1.0\text{ kg}$ en chasis MDF. & Añadir encoders de cuadratura (odometría cerrada independiente del peso) y motorreductores metálicos (\texttt{JGA25-370}) + batería \texttt{3S} para $>1.5\text{ kg}$. \\
+\addlinespace[2pt]
+Percepción y mapa & $2\times$ \texttt{VL53L0X} (modelo sintético) + cámara CSI-2 sin FPS medidos. & Ejecutar \texttt{core\_control} en Raspberry Pi con croquis real del recinto, recalibrar \texttt{VL53L0X} reales e incorporar LiDAR 2D compacto para pasillos largos. \\
+\addlinespace[2pt]
+Bandeja y entrega & Plato $105 \times 85\text{ mm}$ sin sensores de carga o retiro. & Bandeja ampliada antideslizante con celda de carga (\texttt{HX711}) o sensor/botón de confirmación de retiro antes del retorno. \\
+\addlinespace[2pt]
+Seguridad operativa & \texttt{E-STOP} por software en app y ToF $< 80\text{ mm}$. & Pulsador físico \texttt{E-STOP} accesible en carcasa, límite de velocidad ante detección de personas (\texttt{NCNN}) y aviso acústico/visual de arribo. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+La secuencia recomendada para ejecutar esta transición consiste en: (1)~mandar a fabricar industrialmente la PCB a partir de los archivos Gerber ya validados con cero errores DRC/ERC; (2)~verificar los rieles de alimentación en vacío antes de conectar los controladores; (3)~desplegar \texttt{robot\_runtime.py} en la Raspberry Pi sobre el croquis real de un pasillo piloto de laboratorio o biblioteca completando la prueba integral \texttt{S6} de la app Android; y (4)~incorporar encoders y detección de carga en bandeja para cerrar el ciclo logístico completo.
+
+\FloatBarrier
+\raggedbottom
+\section{Conclusiones}
+
+El proyecto demostró la viabilidad arquitectónica de un robot móvil autónomo modular controlado mediante microcontroladores ESP32, inferencia ligera en el borde y supervisión móvil en tiempo real. El bloqueo de la etapa física no provino del diseño lógico ni de las comunicaciones —donde las pruebas de software (\texttt{core\_control} $19/19$ y \texttt{TinyML} $1/1$) y la conectividad WebSocket/HTTP en ambas interfaces resultaron exitosas—, sino de dos limitaciones propias de la manufactura manual: el subgrabado químico en ácido férrico que dejó continuidad total en la PCB de dos capas, y la alta densidad de soldadura en baquelita que colapsó la salida del regulador Buck \texttt{MP1584EN} a $1.5\text{ V}$ aun cuando el puente~H recibía $\sim 7\text{ V}$.
+
+Al sustituir la fabricación artesanal de la placa por PCB industrial con máscara antisoldante, añadir encoders de rueda, calibrar la sensórica sobre el entorno real e incorporar confirmación de carga en la bandeja, la plataforma queda técnicamente encaminada para operar de forma autónoma en el transporte inteligente de artículos en laboratorios y bibliotecas de la FIEE--UNMSM.
+
+\begin{thebibliography}{9}
+
+\bibitem{kicad}
+KiCad Development Team, ``KiCad EDA 10.0 Documentation — Schematic and PCB Design Rules,'' 2026. [En línea]. Disponible en: \url{https://docs.kicad.org/}
+
+\bibitem{esp32s3}
+Espressif Systems, ``ESP32-S3 Series Datasheet \& Technical Reference Manual,'' 2025.
+
+\bibitem{vl53l0x}
+STMicroelectronics, ``VL53L0X World's Smallest Time-of-Flight Ranging and Gesture Detection Sensor Datasheet,'' DocID029104, 2018.
+
+\bibitem{mpu6050}
+TDK InvenSense, ``MPU-6000 and MPU-6050 Product Specification Revision 3.4,'' 2013.
+
+\bibitem{tb6612}
+Toshiba Electronic Devices \& Storage, ``TB6612FNG Driver IC for Dual DC Motor Datasheet,'' 2014.
+
+\bibitem{mp1584}
+Monolithic Power Systems (MPS), ``MP1584 3A, 1.5MHz, 28V Step-Down Converter Datasheet,'' Rev. 1.0, 2011.
+
+\bibitem{ncnn}
+Tencent, ``NCNN: High-performance neural network inference framework optimized for mobile and ARM platforms,'' 2025. [En línea]. Disponible en: \url{https://github.com/Tencent/ncnn}
+
+\bibitem{ros2gazebo}
+Open Robotics, ``ROS 2 Jazzy Jalisco and Gazebo Harmonic Simulation Documentation,'' 2025.
+
+\end{thebibliography}
+
+\end{document}

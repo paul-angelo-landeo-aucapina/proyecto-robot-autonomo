@@ -1,5 +1,7 @@
 # Robot Móvil Autónomo con Estabilización Inercial, Dual OLED, Audio I2S y Evasión ToF
 
+> **Cierre del proyecto:** Ver el informe técnico completo en [`INFORME_FINAL_PROYECTO.md`](INFORME_FINAL_PROYECTO.md) y su versión académica en formato IEEE ([`ieee/robot_movil_autonomo_ieee.tex`](ieee/robot_movil_autonomo_ieee.tex) / [`ieee/robot_movil_autonomo_ieee.pdf`](ieee/robot_movil_autonomo_ieee.pdf)).
+
 ---
 
 ## 1. Descripción del Proyecto
